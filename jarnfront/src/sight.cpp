@@ -28,17 +28,17 @@ int Game::sight(const Unit& u) const {
     return radius+(s->cells[u.pos]=='^')+2*u.scanning;
 }
 bool Game::canScan(int id) const {
-    return fog && ready(id) && s->types[units[id].type].role==Role::scout;
+    return fog && ready(id) && (rules<3 || !units[id].panic()) && s->types[units[id].type].role==Role::scout;
 }
 bool Game::canAmbush(int id) const {
     if(!fog || !ready(id))return false;
     auto& u=units[id];
     auto role=s->types[u.type].role;
-    return (role==Role::foot || role==Role::scout) && u.ammo>0 &&
+    return (rules<3 || !u.panic()) && (role==Role::foot || role==Role::scout) && u.ammo>0 &&
            s->cover(u.pos)>=2 && !zone(u.pos,1-active);
 }
-Game::Game(const Scenario& data,bool limited):s(&data),units(data.units),
-    sites(data.sites),villages(data.villages),fog(limited){
+Game::Game(const Scenario& data,bool limited,int version):s(&data),units(data.units),
+    sites(data.sites),villages(data.villages),fog(limited),rules(limited?version:1){
     for(auto& u:units)if(!fog || u.side==active)u.watching=false;
     survey();
     locked=false;
@@ -126,7 +126,12 @@ void Game::move(int id,const vector<int>& path){
             loss=std::min(loss,u.hp);
             u.hp-=loss;u.done=true;locked=true;
             report("Bakhåll "+s->coord(enemy.pos)+" → "+s->coord(p)+"   −"+std::to_string(loss));
-            if(!u.hp){
+            if(rules>=3){
+                pressure(id,loss,true);
+                promote(trigger,2);
+                checkDefeat();
+                survey();
+            }else if(!u.hp){
                 if(std::none_of(units.begin(),units.end(),[&](auto& a){return a.side==active&&a.hp;}))
                     winner=1-active;
                 survey();
@@ -139,6 +144,6 @@ void Game::move(int id,const vector<int>& path){
     report(s->types[u.type].name+" "+start+" → "+s->coord(u.pos),active);
     if(fog && intel[1-active].visible[id])
         intel[1-active].messages.push_back("Fiende vid "+s->coord(u.pos));
-    if(u.hp)capture(id);
+    if(u.hp && !(rules>=3 && u.panic()))capture(id);
 }
 }

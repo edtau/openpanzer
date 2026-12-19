@@ -30,22 +30,32 @@ Vid rörelse uppdateras sikten efter varje steg. I en fiendezon stannar vanliga 
 
 [Tester av krigsdimma](tests/fog.cpp) jämför bland annat två kartor där enda skillnaden är en osedd fiendes placering. De kontrollerar identiska pixlar, rörelsekostnader, beräknad försörjning och första AI-order. De prövar även utgångna observationer, indirekt eld, bakhåll, ångra och sparfiler. Dessa prov täcker ett urval av spelsituationer.
 
-## 4. Balansprov
+## 4. Moral, förluster och fälttåg i 0.3
 
-Programmet balance varierar fyra förbands placeringar och spelar varje giltig uppställning med båda turordningarna. Vinnaren redovisas med den ursprungliga sidans nummer. Dimdalen är en separat övningskarta som testas med och utan spaning och ingår inte i serien.
+Efter skada förlorar förbandet nio moral per förlorad styrkepoäng. Ett bakhåll ger tio extra i förlust och minst två angränsande fiender ger åtta extra. Veteraner mildrar chocken med fyra. Direkt skada beräknas före moralreaktionen. En säker reträtt kräver en ledig landruta utan angränsande fiende. Motorn föredrar kortare avstånd till depån, terrängskydd och stöd. En panikreaktion låser ångra. Om ingen säker reträtt finns och fienden står intill kapitulerar förbandet.
 
-| Karta | Uppställningar | Partier | Sida 0 vann | Sida 1 vann | Oavgjort |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| [Sundets broar](tests/01-sund.csv) | 210 | 420 | 303 | 99 | 18 |
-| [Gränspasset](tests/02-pass.csv) | 144 | 288 | 162 | 126 | 0 |
-| [Slaget vid Rönnhed](tests/03-hed.csv) | 144 | 288 | 137 | 151 | 0 |
+En avskuren enhet förlorar 10, 14, 18 och därefter 20 moral per egen tur före modifieringar. Ett förband i skydd tappar fyra mindre, minst en. Vid återställd försörjning börjar räknaren om. Det finns ingen fångtransport eller fångutväxling. Fångar räknas som kvarvarande styrkepoäng och tillfångatagna kärnförband tas bort.
 
-I en tidig 0.2-körning vann Västra kåren 337 av 420 partier på brokartan. När AI:n lät spanare agera före artilleriets omgruppering sjönk siffran till 303. I slutversionen är kartan fortfarande snedfördelad. I Gränspasset vann sidan som började bara 42 av 288 gånger. Se därför även på turordning när en karta ändras. Båda sidor använder samma deterministiska AI. Resultaten mäter inte en spelares vinstchans.
+[Sparsystemet för fälttåg](src/campaign.cpp) läser om den inbäddade serien och spelar upp tidigare order. [Testerna](tests/campaign.cpp) prövar bland annat att en kapitulation i första slaget fortfarande gäller efter omladdning och övergång till tredje slaget. De testar också en skadad veterans styrka, avvisning av avklippta filer och byte av spelare på samma dator.
 
-## 5. Prioritering för fortsatt utveckling
+## 5. Balansprov
 
-1. **Moral och reträtt.** Pröva om pressade förband kan retirera och omringade förband ge upp. Mät hur ofta utplåning avgör ett slag trots en stor poängledning för den förlorande sidan.
-2. **Kampanjer.** Koppla flera filer med villkor för seger, reträtt och evakuering. Spara erfarna kärnförband, skador och förstärkningsbudget. Verifiera med ett trestegsfälttåg där nederlag leder vidare.
+Programmet balance varierar fyra förbands placeringar och spelar varje giltig uppställning med båda turordningarna. Vid sidbyte följer befälets egenskap med respektive styrka. Vinnaren redovisas med den ursprungliga sidans nummer.
+
+| Karta | Partier | Sida 0 vann | Sida 1 vann | Oavgjort | Reträtter | Partier med fångar |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Sundets broar](tests/01-sund.csv) | 420 | 243 | 165 | 12 | 576 | 54 |
+| [Gränspasset](tests/02-pass.csv) | 288 | 153 | 135 | 0 | 687 | 255 |
+| [Slaget vid Rönnhed](tests/03-hed.csv) | 288 | 147 | 141 | 0 | 725 | 167 |
+
+Av 996 partier avgjordes 198 vid rundgränsen. Resten avgjordes när minst en sida saknade stridsdugliga förband. I Gränspasset vann sidan som började bara 45 av 288 gånger. Det är en tydlig kvarvarande obalans trots jämnare totalsiffror per armé. I kolumnerna captured0 och captured1 räknas styrkepoäng, inte antal förband.
+
+I [Västerleden](tests/series.csv) spelade datorn de nio kombinationerna av befäl. Blå vann fyra fälttåg och röd fem. Blå vann sex öppningsslag, fyra andra slag och fem slutstrider. Med Liv Berg och Nils Falk förlorade blå första slaget men vann fälttåget med 4–2. Uppställningarna har justerats utifrån provserierna. Samma deterministiska AI spelar båda sidor. Resultaten är en kontroll av spelreglerna och ger ingen uppskattning av människors vinstchanser.
+
+## 6. Prioritering för fortsatt utveckling
+
+1. **Uppdragsbalans.** Utvärdera turordningen i Gränspasset och hur ofta alla förband försvinner före poängräkningen.
+2. **Civila och infrastruktur.** Låt evakuering ta flera turer med säkra vägar och en faktisk mottagningsplats.
 3. **Fler uppdrag.** Inför fördröjningsstrid, eskort till utgångspunkt och överlevnad som egna segerregler. I dag är evakuering en enskild order på byns ruta.
 4. **Regelpaket per epok.** Separera sikt, vapenverkan och förflyttning från de fyra grundrollerna. Lägg till individuella symboler, sjö- och luftlager, väder och större kartor först när regelpaketen klarar regressionstesterna.
 5. **Vidare portning.** Prioritera de delar av originalets kampanjflöde och utrustningssystem som behövs. Originalets sparfiler, XML-kartor, grafik, musik, förbandsdatabas och kampanjer ingår inte. Ingen automatisk konvertering har gjorts.

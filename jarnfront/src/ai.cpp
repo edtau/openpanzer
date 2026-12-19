@@ -31,6 +31,10 @@ Order Game::think() const {
 }
 Order Game::plan() const {
     // Re-evaluate the board after every action, including a move.
+    int weak=-1;
+    for(int i=0;i<int(units.size());++i) if(canRally(i) && units[i].morale<55 &&
+        (weak<0 || units[i].morale<units[weak].morale))weak=i;
+    if(weak>=0)return {Op::rally,weak};
     int id=-1,priority=-1;
     for(int i=0;i<int(units.size());++i) if(ready(i)){
         auto& u=units[i];
@@ -42,6 +46,7 @@ Order Game::plan() const {
     if(id<0) return {Op::end};
     auto& u=units[id];
     auto& type=s->types[u.type];
+    if(rules>=3 && u.panic())return {Op::hold,id};
     auto routesHere=routes(id);
     auto dist=field(*this,u);
     auto net=supplyMap(active);
@@ -59,6 +64,11 @@ Order Game::plan() const {
         if(net[p]>=0) value+=u.ammo?2:24;
         if(p==u.pos) value+=2;
         if(type.role==Role::gun) value-=danger*16;
+        if(rules>=3 && (u.morale<45 || u.hp<=3)){
+            value-=danger*17;
+            if(net[p]>=0)value+=14;
+            if(!danger && p==u.pos)value+=10;
+        }
         for(auto& m:sites) if(m.pos==p)
             value+=(m.owner!=active?35:danger?16:2)*m.points;
         Order action{Op::hold,id};
@@ -76,6 +86,14 @@ Order Game::plan() const {
         if(!reward && p==u.pos){
             if(canScan(id) && !danger)action={Op::scan,id};
             else if(canAmbush(id))action={Op::ambush,id};
+        }
+        // Preserve damaged campaign units when a supplied fallback is available.
+        if(rules>=3 && u.core && u.hp<=5 && turn<s->rounds && !canRescue(id)){
+            value=-s->distance(p,s->base[active])*2-50*danger+s->cover(p)*5;
+            if(net[p]>=0)value+=35;
+            if(!danger && net[p]>=0 && p==u.pos)value+=15;
+            if(!danger && !trial.canRescue(id))action={Op::hold,id};
+            reward=reward/3;
         }
         if(value+reward>best){
             best=value+reward;

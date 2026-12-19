@@ -25,8 +25,39 @@ App::App(vector<string> data,std::filesystem::path path):
     selectNext();
 }
 void App::start(int map,bool both){
+    campaign.reset();
     index=map; session=Session(maps.at(map)); session.humanBoth=both;
     selected=flash=hover=-1; overlay=0;showSupply=showVision=false;notice.clear();selectNext();
+}
+Commander App::leader(int side) const {
+    static const Commander offers[2][3]={
+        {{"Liv Berg",Trait::steady},{"Noor Lind",Trait::mentor},{"Elsa Sjö",Trait::logistics}},
+        {{"Olle Vik",Trait::steady},{"Nils Falk",Trait::mentor},{"Asta Holm",Trait::logistics}}
+    };
+    return offers[side][side?red:blue];
+}
+void App::startCampaign(){
+    try{
+        vector<string> files;
+        for(auto& rawMap:missions){
+            std::istringstream input(rawMap);
+            auto stage=Scenario::read(input);
+            for(int i:{0,1})stage.leaders[i]=leader(i);
+            files.push_back(stage.write());
+        }
+        auto fresh=std::make_unique<Campaign>(files);
+        session=Session(fresh->current());session.humanBoth=chooseBoth;
+        campaign=std::move(fresh);
+        selected=hover=flash=-1;showSupply=showVision=false;overlay=0;
+        notice="Västerleden   •   Slag 1 av "+std::to_string(missions.size());selectNext();
+    }catch(std::exception& e){overlay=0;notice=e.what();}
+}
+void App::continueCampaign(){
+    if(!campaign || !campaign->advance(session))return;
+    selected=hover=flash=-1;showSupply=showVision=false;
+    overlay=session.humanBoth?handover:0;
+    notice="Slag "+std::to_string(campaign->completed.size()+1)+"   •   "+campaign->current().title;
+    selectNext();
 }
 bool App::ai() const {
     return session.game.winner<0 && session.game.active==1 && !session.humanBoth;
@@ -42,10 +73,13 @@ void App::selectNext(){
 }
 void App::play(Order o){
     auto& g=session.game;
+    int target=-1;
+    if(o.op==Op::attack && o.target>=0 && o.target<int(g.units.size()))
+        target=g.units[o.target].pos;
     if(!session.play(o)) return;
     notice.clear();
-    flash=-1;
-    if(o.op==Op::attack)flash=g.units[o.target].pos;
+    // A defender may fall back out of sight. Flash only its original hex.
+    flash=target;
     if(o.op==Op::move && g.intel[viewer()].visible[o.id])flash=g.units[o.id].pos;
     if(o.op==Op::end){
         showVision=false;
@@ -73,7 +107,20 @@ void App::action(int button){
         if(button==back || button==end)overlay=0;
         return;
     }
-    if(button==fieldGuide){overlay=overlay==help?fieldGuide:help;return;}
+    if(button==fieldGuide){overlay=overlay==help?fieldGuide:overlay==fieldGuide?moraleGuide:help;return;}
+    if(button==staff && overlay!=editor){
+        page=0;overlay=overlay==staff?0:staff;return;
+    }
+    if(overlay==staff && button==priorPage){if(page>0)--page;return;}
+    if(overlay==staff && button==nextPage){++page;return;}
+    if(overlay==staff && button==advanceStage){continueCampaign();return;}
+    if(overlay==series){
+        if(button==chooseBlue)blue=(blue+1)%3;
+        if(button==chooseRed)red=(red+1)%3;
+        if(button==beginSeries)startCampaign();
+        if(button==back)overlay=menu;
+        return;
+    }
     if(button==back){overlay=0;return;}
     if(overlay==editor){
         if(button>=tool && button<tool+13)brush=button-tool;
@@ -84,10 +131,11 @@ void App::action(int button){
         if(button==menu)overlay=menu;
         return;
     }
-    if(button==help){overlay=overlay==help||overlay==fieldGuide?0:help;return;}
+    if(button==help){overlay=overlay==help||overlay==fieldGuide||overlay==moraleGuide?0:help;return;}
     if(button==menu){overlay=overlay==menu?0:menu;chooseBoth=session.humanBoth;return;}
     if(overlay==menu){
-        if(button==editor && (maps.size()<5||custom>=0)){
+        if(button==series && !missions.empty()){overlay=series;return;}
+        if(button==editor && !campaign && (maps.size()<5||custom>=0)){
             draft=maps[index];draft.title="Eget slag";
             draft.brief="Ta och håll stjärnorna. Den sida som samlat flest poäng vid rundgränsen vinner.";
             overlay=editor;edits.clear();brush=kind=team=0;
@@ -102,7 +150,8 @@ void App::action(int button){
             std::filesystem::create_directories(savePath.parent_path());
             auto temp=savePath; temp+=".tmp";
             std::ofstream out(temp);
-            out<<raw[index].size()<<"\n"<<raw[index]<<session.serialize();
+            if(campaign)out<<"0\n"<<campaign->save(session);
+            else out<<raw[index].size()<<"\n"<<raw[index]<<session.serialize();
             out.close();
             if(!out) throw std::runtime_error("write");
             std::filesystem::rename(temp,savePath);
@@ -115,6 +164,16 @@ void App::action(int button){
         size_t length=0;
         notice="Ingen giltig sparfil för de här scenarierna";
         if(!(in>>length)||in.get()!='\n'||length>1048576) break;
+        if(!length){
+            try{
+                auto loaded=Campaign::load(in,session);
+                campaign=std::move(loaded);
+                selected=hover=flash=-1;showVision=showSupply=false;selectNext();
+                if(session.humanBoth && session.game.winner<0)overlay=handover;
+                notice="Fälttåget inläst";
+            }catch(std::exception& e){notice=e.what();}
+            break;
+        }
         string data(length,' ');
         if(!in.read(data.data(),length)) break;
         auto found=std::find(raw.begin(),raw.end(),data);
@@ -141,6 +200,7 @@ void App::action(int button){
             if(!test.restore(stream.str()))break;
             session=std::move(test);
         }
+        campaign.reset();
         index=idx; selected=hover=flash=-1;showSupply=showVision=false;selectNext();
         if(session.humanBoth && session.game.winner<0)overlay=handover;
         notice=session.game.fog?"Sparat parti inläst":"Äldre parti • öppen karta";
@@ -148,6 +208,7 @@ void App::action(int button){
     }
     case supply:showVision=false;showSupply=!showSupply;break;
     case vision:if(g.fog && g.ready(selected)){showSupply=false;showVision=!showVision;}break;
+    case rally:play({Op::rally,selected});break;
     case scan:play({Op::scan,selected});break;
     case ambush:play({Op::ambush,selected});break;
     case undo:
@@ -181,6 +242,8 @@ void App::click(int x,int y){
 void App::key(int k){
     if(overlay==handover){if(k==13)action(back);return;}
     switch(k){
+    case 'p':action(staff);break;
+    case 'k':action(rally);break;
     case 'v':action(vision);break;
     case 'r':action(scan);break;
     case 'b':action(ambush);break;

@@ -222,7 +222,7 @@ void App::draw(cairo_t* c){
     for(int i=0;i<3;i++) d.line(33+i*10,54,46+i*10,30,gold,5);
     d.text(82,51,"JÄRNFRONT",23,ivory,true);
     d.line(263,22,263,66,muted,1,.4);
-    d.text(291,53,s.title,26,ivory,true,0,350,1);
+    d.text(291,53,(campaign?to_string(campaign->completed.size()+1)+"/"+to_string(campaign->stages.size())+"   ":"")+s.title,26,ivory,true,0,350,1);
     d.text(685,35,"RUNDA",12,muted,true);
     d.text(685,63,to_string(g.turn)+" / "+to_string(s.rounds),21,ivory,true);
     for(int a:{0,1}){
@@ -278,6 +278,11 @@ void App::draw(cairo_t* c){
         auto& u=g.units[i]; if(!u.hp)continue;
         d.token(u,s.types[u.type].role,b.center(u.pos),scale,i==selected,g.preview(selected,i).hit,
                 u.side==eye&&u.done);
+        if(g.rules>=3 && (u.veteran() || u.morale<45)){
+            auto a=b.center(u.pos);
+            d.circle(a.x+23*scale,a.y+19*scale,10*scale,ink);
+            d.text(a.x+23*scale,a.y+23*scale,u.morale<45?"!":"★",12*scale,gold,true,1);
+        }
         if(u.scanning || u.watching){
             auto a=b.center(u.pos);
             d.circle(a.x-26*scale,a.y-18*scale,11*scale,ink);
@@ -307,9 +312,16 @@ void App::draw(cairo_t* c){
         d.text(990,244,"VALT FÖRBAND   /   "+s.coord(u.pos)+(g.fog?"     SIKT  "+to_string(g.sight(u)):""),13,muted,true);
         d.text(990,277,t.name,26,ivory,true,0,213,1);
         d.text(1294,276,to_string(u.hp)+" / 10",19,ivory,true,2);
-        d.text(990,305,"Anfall "+to_string(t.attack)+"     Skydd "+to_string(t.defense)+"     Räckvidd "+to_string(t.range),15,ivory);
-        d.text(990,330,"Steg "+to_string(u.moved?0:t.speed)+"     Ammunition "+to_string(u.ammo)+" / "+to_string(t.ammo),15,ivory);
-        d.text(990,355,net[u.pos]>=0?"●  Försörjning från "+s.coord(s.base[eye]):"×  Avskuren försörjning",15,net[u.pos]>=0?mint:gold,true);
+        d.text(990,302,"Anfall "+to_string(t.attack+(g.rules>=3?u.bonus():0))+"     Skydd "+to_string(t.defense)+"     Räckvidd "+to_string(t.range),15,ivory);
+        string link=net[u.pos]>=0?"Försörjt":"Avskuret";
+        if(g.rules>=3 && g.surrounded(selected))link="Omringat";
+        d.text(990,325,"Steg "+to_string(u.moved?0:g.rules>=3&&u.panic()?min(2,t.speed):t.speed)+
+            "    Amm. "+to_string(u.ammo)+"/"+to_string(t.ammo)+"    "+link,15,net[u.pos]<0?gold:ivory,false,0,305);
+        if(g.rules>=3){
+            d.text(990,349,"Moral "+to_string(u.morale)+"     Exp "+to_string(u.xp)+"     "+u.state(),15,u.morale<45?gold:mint,true,0,305);
+            d.box(990,357,304,5,0x30474c);
+            d.box(990,357,3.04*u.morale,5,u.morale<45?gold:mint);
+        }else d.text(990,353,"Äldre regler   0."+to_string(g.rules),14,muted);
     }else{
         d.text(990,274,live?(ai()?"Motståndarens order":"Alla förband har agerat"):"Slaget är avgjort",20,ivory,true,0,308);
         d.wrap(990,315,live?(ai()?"Följ förflyttningar på kartan och se utfallet i loggen.":"Avsluta turen eller ångra din senaste order."):
@@ -329,6 +341,7 @@ void App::draw(cairo_t* c){
         if(other>=0){
             auto& u=g.units[other];
             row2=s.types[u.type].name+"   "+to_string(u.hp)+" / 10"+(u.dug?"   •   I skydd":"");
+            if(g.rules>=3)row2+="   •   Moral "+to_string(u.morale);
             if(h.hit) row3="Anfall   −"+to_string(h.hit)+" fiende   /   −"+to_string(h.counter)+" eget";
             else if(u.watching)row3="Bakhåll upptäckt";
             else if(u.scanning)row3="Aktiv spaning";
@@ -358,6 +371,17 @@ void App::draw(cairo_t* c){
         row1="Förflyttning klar";row2="Anfall ett rödmarkerat mål eller";
         row3="ta skydd för att avsluta ordern.";
     }
+    if(sel && g.rules>=3 && hover<0 && !showVision && !showSupply){
+        auto& u=g.units[selected];
+        if(u.panic()){
+            row1="Panik";row2="Ta skydd eller lämna faran.";
+            row3=g.canRally(selected)?"K   Samla förbandet":"Befälets order är använd";
+        }else if(!u.moved && !g.canRescue(selected)){
+            row1=s.leaders[eye].name;
+            row2=s.leaders[eye].ability();
+            row3=g.rallied?"Samling använd denna tur":"K   Samla ett förband";
+        }
+    }
     d.text(1001,395,row1,16,gold,true,0,281);
     d.text(1001,422,row2,15,ivory,false,0,281);
     d.text(1001,447,row3,14,h.hit?gold:mint,true,0,281);
@@ -367,10 +391,11 @@ void App::draw(cairo_t* c){
     btn(ambush,1145,527,151,40,"Bakhåll  B",g.canAmbush(selected),mint,ink);
     btn(next,988,576,147,40,"Nästa  Tab",sel);
     btn(undo,1145,576,151,40,"Ångra  U",session.canUndo());
-    d.text(990,646,"SENASTE ORDER",13,muted,true);
-    int y=673;
-    for(int i=max(0,int(g.log.size())-4);i<int(g.log.size());++i){
-        d.text(990,y,g.log[i],14,ivory,false,0,302);y+=22;
+    btn(rally,988,625,147,38,"Samla  K",g.canRally(selected),mint,ink);
+    btn(staff,1145,625,151,38,"Rapport  P",g.rules>=3);
+    int y=690;
+    for(int i=max(0,int(g.log.size())-3);i<int(g.log.size());++i){
+        d.text(990,y,g.log[i],14,ivory,false,0,302);y+=25;
     }
     if(g.log.empty()) d.text(990,y,"Inga order ännu",15,muted);
     d.box(0,770,W,70,0x10232a);
@@ -381,7 +406,7 @@ void App::draw(cairo_t* c){
     btn(load,572,784,124,42,"Ladda  F9",!ai());
     btn(vision,706,784,100,42,"Sikt  V",g.fog&&sel,showVision?mint:0x30474c,showVision?ink:ivory);
     d.text(888,811,session.humanBoth?"Två spelare":"Mot datorn",14,muted,true,1);
-    btn(live?end:menu,988,781,308,48,live?(ai()?"Datorn spelar …":"Avsluta turen    ↵"):"Nytt slag",ours||!live,gold,ink);
+    btn(live?end:campaign?staff:menu,988,781,308,48,live?(ai()?"Datorn spelar …":"Avsluta turen    ↵"):campaign?"Slagrapport och fälttåg":"Nytt slag",ours||!live,gold,ink);
     if(!notice.empty()){
         d.box(174,720,620,42,ink,8);d.text(484,747,notice,16,ivory,true,1,600);
     }
@@ -389,25 +414,109 @@ void App::draw(cairo_t* c){
     buttons.clear();d.box(0,0,W,H,0x001318,0,.68);
     d.box(210,81,900,676,ink,14);
     btn(back,960,106,120,40,"Stäng  Esc");
+    if(overlay==series){
+        d.text(255,144,"Västerleden",34,ivory,true,0,500,1);
+        d.text(256,184,to_string(missions.size())+" SLAG    /    "+(chooseBoth?"TVÅ SPELARE":"MOT DATORN"),14,gold,true);
+        d.wrap(255,225,"Välj befäl genom att klicka på namnen. Din armé har kärnförband som följer med mellan slagen och lokala förband som stannar på sin karta.",778,17,25,ivory);
+        for(int a:{0,1}){
+            int x=255+a*416;
+            auto officer=leader(a);
+            d.box(x,285,387,145,0x0f242a,10);
+            d.text(x+19,312,a?"RÖTT BEFÄL":"BLÅTT BEFÄL",13,muted,true);
+            btn(a?chooseRed:chooseBlue,x+17,326,353,52,officer.name+"     ›",true,sideColor[a]);
+            d.text(x+19,408,officer.ability(),16,ivory,true,0,347);
+        }
+        d.text(255,481,"Överlevande förband",21,mint,true);
+        d.wrap(255,513,"Kärnförband behåller styrka och erfarenhet, får full ammunition och återhämtar 20 moral. Utslagna och tillfångatagna kärnförband försvinner permanent.",778,16,24,ivory);
+        d.text(255,598,"Seger ger två fälttågspoäng. Oavgjort ger en per sida. Även efter förlust går du vidare.",16,ivory,false,0,790);
+        btn(beginSeries,255,648,355,58,"Starta fälttåget",true,gold,ink);
+        d.text(637,683,"F5 sparar hela fälttåget.",16,muted);
+        return;
+    }
+    if(overlay==staff){
+        const auto& real=session.game;
+        const auto& cmd=s.leaders[eye];
+        d.text(255,134,live?"Stabsrapport":"Slagrapport",30,ivory,true,0,425,1);
+        d.text(255,164,s.title+"    /    "+s.side[eye]+"    /    "+cmd.name+"   •   "+cmd.ability(),16,mint,true,0,810);
+        vector<int> roster;
+        int lost=0,held=0;
+        for(int i=0;i<int(real.units.size());++i){
+            auto& u=real.units[i];
+            if(u.side!=eye)continue;
+            roster.push_back(i);
+            if(!u.hp)++lost;
+            held+=u.captured;
+        }
+        d.text(255,201,"Förlorade förband  "+to_string(lost)+"      Reträtter  "+to_string(g.retreats[eye])+
+            "      Egna i fångenskap  "+to_string(held)+"      Tagna fångar  "+to_string(g.prisoners[eye]),15,gold,true,0,795);
+        d.box(250,220,820,34,0x30474c,4);
+        for(auto pair:std::initializer_list<std::pair<int,string>>{{264,"FÖRBAND"},{477,"RUTA"},{555,"STYRKA"},{652,"MORAL"},{743,"EXP"},{817,"STATUS"}})
+            d.text(pair.first,243,pair.second,13,ivory,true);
+        int start=page*8;
+        for(int row=0;row<8 && start+row<int(roster.size());++row){
+            int i=roster[start+row];auto& u=real.units[i];int y=280+row*34;
+            if(row%2==0)d.box(250,y-22,820,33,0x1e363d,3);
+            d.text(264,y,(u.core?"#"+to_string(u.core)+"  ":"")+s.types[u.type].name,15,ivory,true,0,204);
+            d.text(477,y,u.hp?s.coord(u.pos):"–",15,ivory);
+            d.text(555,y,to_string(u.hp)+" / 10",15,ivory);
+            d.text(652,y,u.hp?to_string(u.morale):"–",15,u.morale<45?gold:ivory,true);
+            d.text(743,y,to_string(u.xp),15,ivory);
+            string state=u.state();
+            if(u.hp && g.surrounded(i))state+=" • omringat";
+            else if(u.hp && u.isolated)state+=" • isolerat "+to_string(u.isolated);
+            d.text(817,y,state,15,!u.hp||u.morale<45?gold:u.veteran()?mint:ivory,true,0,236);
+        }
+        if(roster.size()>8){
+            btn(priorPage,251,533,98,33,"Föreg.",page>0);
+            btn(nextPage,360,533,98,33,"Nästa",start+8<int(roster.size()));
+        }
+        d.text(1061,553,"Fångar räknas i styrkepoäng.  # anger kärnförband.",14,muted,false,2,590);
+        if(campaign){
+            auto points=campaign->standings(g);
+            string label="Slag "+to_string(campaign->completed.size()+1)+" av "+to_string(campaign->stages.size());
+            if(!live && campaign->finalStage())label=points[0]==points[1]?"Oavgjort fälttåg":s.side[points[1]>points[0]]+" vann fälttåget";
+            d.text(255,598,label,20,ivory,true,0,485);
+            d.text(1058,598,"Fälttåg   "+to_string(points[0])+"  –  "+to_string(points[1]),20,gold,true,2);
+            int dead=campaign->lost[eye];
+            for(auto& u:real.units)if(u.side==eye && u.core && !u.hp)++dead;
+            d.text(255,628,"Förlorade kärnförband totalt  "+to_string(dead)+"     Tagna fångar totalt  "+
+                to_string(campaign->prisoners[eye]+g.prisoners[eye]),15,muted);
+        }else d.text(255,606,"Veteran vid 6 erfarenhet. Skakat under 45 moral. Panik vid 20 eller lägre.",16,ivory,false,0,800);
+        if(!live && campaign && !campaign->finalStage())btn(advanceStage,255,661,330,56,"Fortsätt till nästa slag",true,gold,ink);
+        else btn(back,255,661,330,56,"Tillbaka till kartan",true,mint,ink);
+        d.text(1058,694,live?"K samlar ett förband per tur.":"Stäng rapporten och spara med F5.",15,muted,false,2,452);
+        return;
+    }
     if(overlay==menu){
         d.text(255,157,"Välj slag",34,ivory,true,0,560,1);
         btn(mode,255,190,360,45,chooseBoth?"Två spelare vid samma dator":"Spela mot datorn",true,mint,ink);
-        d.text(635,218,"Klicka för att byta spelläge.",15,muted);
+        if(!missions.empty())btn(series,632,190,420,45,"Fälttåg   /   Västerleden",true,gold,ink);
+        else d.text(635,218,"Klicka för att byta spelläge.",15,muted);
         for(int i=0;i<int(maps.size());++i){
             int top=258+i*77;
             btn(scenario+i,255,top,270,66,maps[i].title,true,gold,ink);
             d.wrap(549,top+18,maps[i].brief,490,15,21,ivory);
         }
-        btn(editor,255,648,270,54,"Redigera aktiv karta",maps.size()<5||custom>=0,mint,ink);
+        btn(editor,255,648,270,54,"Redigera aktiv karta",!campaign&&(maps.size()<5||custom>=0),mint,ink);
         d.wrap(549,667,"Ett nytt slag ersätter det pågående partiet. Spara med F5 innan du byter om du vill fortsätta senare.",491,15,21,muted);
     }else{
         d.text(255,152,"Fälthandbok",33,ivory,true,0,580,1);
-        btn(fieldGuide,660,106,282,40,overlay==help?"Spaning och bakhåll   →":"←   Grundregler",true,mint,ink);
+        btn(fieldGuide,660,106,282,40,overlay==help?"Spaning och bakhåll   →":overlay==fieldGuide?"Moral och befäl   →":"←   Grundregler",true,mint,ink);
         int top=202;
         auto rule=[&](string name,string body){
             d.text(255,top,name,17,gold,true);
             d.wrap(447,top,body,610,16,21,ivory);top+=76;
         };
+        if(overlay==moraleGuide){
+            rule("Moral","Skador, bakhåll, flera fiender och avskuren försörjning sänker moralen. Under 45 förlorar du en anfallspoäng. Ta skydd med F för att återhämta åtta moral.");
+            rule("Panik","Vid 20 moral eller lägre efter en träff försöker förbandet dra sig undan. Under panik kan det flytta högst två steg eller ta skydd. Det kan inte anfalla eller ta mål.");
+            rule("Kapitulation","Om en fiende står intill och ingen säker reträtt finns vid sammanbrottet ger förbandet upp. Kvarvarande styrka räknas som fångar i rapporten.");
+            rule("Veteraner","Sex erfarenhet ger veteranstatus, en extra anfallspoäng och mindre moralförlust vid träff. Stjärnan på brickan visar veteran, utropstecken nedtill visar låg moral.");
+            rule("Befäl   K","Välj ett förband och tryck K för att ge det 25 moral en gång per tur. Befäl kan ge extra moral, lära upp veteraner snabbare eller halvera förlusten vid isolering.");
+            rule("Rapport   P","Se förbandens styrka, moral, erfarenhet och förluster. Ett nummer med # markerar ett kärnförband. Efter ett slag kan du fortsätta fälttåget här.");
+            rule("Fälttåg","Öppna M och välj fälttåg. Överlevande kärnförband följer med. F5 sparar hela fälttåget i samma sparplats som enskilda slag.");
+            return;
+        }
         if(overlay==fieldGuide){
             rule("Krigsdimma","Mörka rutor är utanför sikt. Alla ser målens ägare, byarnas status och poängen. Dolda förband räknas inte med i vägförslag eller försörjningsprognoser.");
             rule("Sikt   V","Förband ser två rutor, spanare fyra. Höjder ger en extra ruta. Mellanliggande skog, höjd och bebyggelse blockerar sikten. Peka på en ruta för att kontrollera.");

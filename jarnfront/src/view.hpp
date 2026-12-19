@@ -1,5 +1,5 @@
 #pragma once
-#include "engine.hpp"
+#include "campaign.hpp"
 #include "platform.hpp"
 #include <filesystem>
 #include <cmath>
@@ -26,7 +26,7 @@ struct Board {
         return -1;
     }
 };
-enum Button { end=1,hold,rescue,next,undo,save,load,menu,help,supply,back,mode,editor,scan,ambush,vision,handover,fieldGuide,exportDraft,swapTeam,cycle,scenario=100,tool=200 };
+enum Button { end=1,hold,rescue,next,undo,save,load,menu,help,supply,back,mode,editor,scan,ambush,vision,handover,fieldGuide,moraleGuide,staff,rally,series,chooseBlue,chooseRed,beginSeries,advanceStage,priorPage,nextPage,exportDraft,swapTeam,cycle,scenario=100,tool=200 };
 struct Hit {
     double x,y,w,h; int action;
     bool contains(int a,int b)const{return a>=x && a<x+w && b>=y && b<y+h;}
@@ -39,7 +39,13 @@ struct App {
     string notice;
     vector<Hit> buttons;
     std::filesystem::path savePath;
+    vector<string> missions;
+    std::unique_ptr<Campaign> campaign;
+    int blue=0,red=1,page=0;
     Session session;
+    Commander leader(int side) const;
+    void startCampaign();
+    void continueCampaign();
     Scenario draft;
     vector<Scenario> edits;
     int brush=0,kind=0,team=0,custom=-1;

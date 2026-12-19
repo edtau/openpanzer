@@ -1,6 +1,6 @@
 # Skapa ett eget krig
 
-Ett scenario beskriver ett enskilt slag. Använd en textfil i UTF-8 med ändelsen .front. En fil kan köras direkt som argument till jarnfront. Du kan ange upp till fyra filer. Därutöver finns en plats för kartverkstadens egen karta.
+Ett scenario beskriver ett enskilt slag. Flera scenarier kan ingå i samma fälttåg. Använd en textfil i UTF-8 med ändelsen .front. En fil kan köras direkt som argument till jarnfront. Du kan ange upp till fyra filer. Därutöver finns en plats för kartverkstadens egen karta.
 
 ## 1. Ett litet exempel
 
@@ -59,3 +59,20 @@ För att byta tidsperiod kan du göra en kopia av Rönnhed och ändra typer, sid
 ## 4. Kontrollera balansen
 
 Kör `./sim min.front` från den byggda källkatalogen. Resultatet visar poäng efter varje sidbyte, kartnamn, vinnarsida (2 betyder oavgjort) och antal order. Två identiska körningar ger samma resultat. Växla båda sidornas nummer på side och unit för att byta startordning. Flytta eventuella förberedda bakhåll till den nya försvararen. Kontrollera om spelaren får flera rimliga öppningar, om båda sidor kan nå ett mål innan det avgörs och om ett enskilt förband alltid dominerar. Provspela även själv.
+
+## 5. Egna fälttåg
+
+Kopiera katalogen `campaign` i källkoden eller `/usr/share/jarnfront/campaign` från Debianpaketet. Lägg 2–12 filer med ändelsen .front i den egna katalogen. Använd tvåsiffriga nummer i filnamnen. Spelet sorterar filerna i bokstavsordning. Starta med `jarnfront --campaign-dir "$HOME/min-kampanj"`.
+
+Varje karta måste ha exakt samma kombinationer av sida, kärnförbandsnummer och roll. Efter första slaget måste det också finnas minst ett lokalt förband per sida. Det garanterar att nästa slag går att spela även efter en total förlust av kärnförbanden. Placering och typnamn får ändras. De positioner som tillhör förlorade förband lämnas tomma.
+
+~~~text
+leader 0 steady Liv Berg
+leader 1 mentor Nils Falk
+unit 0 i B3
+profile B3 1 65 6
+~~~
+
+Raderna förutsätter att typen i redan finns. Ange profile direkt efter unit eller ambusher på samma ruta. Skriv ruta, förbandsnummer 0–999, moral 0–100 och erfarenhet 0–99. Exemplet skapar kärnförband 1 med 65 moral och veteranstatus. Noll anger ett lokalt förband. Utan profil startar förbandet som lokalt med 80 moral och noll erfarenhet. Efter första slaget tar överlevande kärnförband med sig sina värden från föregående slag.
+
+Befäl anges med leader, sida, egenskap och namn. Välj steady, mentor eller logistics. Fälttågets befälsval gäller för hela serien och har företräde framför kartornas egna namn och egenskaper. Redigera förbandsprofiler och fälttågsordning i textfiler. Den grafiska kartverkstaden arbetar med fristående slag.

@@ -108,6 +108,23 @@ Scenario Scenario::read(std::istream& f) {
             require(bool(in>>a) && (a==0||a==1) && s.base[a]<0,"Ogiltig sida");
             s.base[a]=location(in); unique(taken,s.base[a]);
             s.side[a]=label(in,24);
+        }else if(k=="leader"){
+            int a;
+            string trait;
+            require(bool(in>>a>>trait) && (a==0 || a==1) &&
+                    (trait=="steady" || trait=="mentor" || trait=="logistics"),"Okänt befäl");
+            s.leaders[a]={label(in,26),trait=="steady"?Trait::steady:
+                          trait=="mentor"?Trait::mentor:Trait::logistics};
+        }else if(k=="profile"){
+            int p=location(in),key,morale,xp;
+            require(!s.units.empty() && s.units.back().pos==p && bool(in>>key>>morale>>xp)
+                 && key>=0 && key<=999 && morale>=0 && morale<=100 && xp>=0 && xp<=99,
+                 "Profil ska följa förbandets rad");
+            auto& u=s.units.back();
+            for(auto& prev:s.units)require(!key || prev.core!=key || prev.side!=u.side,
+                                        "Dubbel förbandsidentitet");
+            u.core=key;u.morale=morale;u.xp=xp;
+            require(!u.watching || !u.panic(),"Panikslaget förband kan inte ligga i bakhåll");
         }else if(k=="type"){
             Type t; string key,role;
             require(bool(in>>key>>role>>t.speed>>t.range>>t.attack>>t.defense>>t.ammo)

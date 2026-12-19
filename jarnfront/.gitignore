@@ -4,3 +4,7 @@
 /balance
 *.deb
 /fog-test
+/campaign-test
+*.o
+*.d
+/series-test

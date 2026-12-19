@@ -9,13 +9,19 @@ string Scenario::write() const {
     out<<"map "<<width<<" "<<height<<"\n";
     for(int y=0;y<height;y++)out<<cells.substr(y*width,width)<<"\n";
     for(int i:{0,1})out<<"side "<<i<<" "<<coord(base[i])<<" "<<side[i]<<"\n";
+    const char* traits[]={"steady","mentor","logistics"};
+    for(int i:{0,1})out<<"leader "<<i<<" "<<traits[int(leaders[i].trait)]<<" "<<leaders[i].name<<"\n";
     for(auto& m:sites) out<<"site "<<coord(m.pos)<<" "<<m.points<<" "<<m.name<<"\n";
     for(int v:villages)out<<"village "<<coord(v)<<"\n";
     const char* names[]={"foot","armor","gun","scout"};
     int k=0;
     for(auto& t:types)out<<"type "<<k++<<" "<<names[int(t.role)]<<" "<<t.speed<<" "
         <<t.range<<" "<<t.attack<<" "<<t.defense<<" "<<t.ammo<<" "<<t.name<<"\n";
-    for(auto& u:units)out<<(u.watching?"ambusher ":"unit ")<<u.side<<" "<<u.type<<" "<<coord(u.pos)<<"\n";
+    for(auto& u:units){
+        out<<(u.watching?"ambusher ":"unit ")<<u.side<<" "<<u.type<<" "<<coord(u.pos)<<"\n";
+        if(u.core || u.morale!=80 || u.xp)
+            out<<"profile "<<coord(u.pos)<<" "<<u.core<<" "<<u.morale<<" "<<u.xp<<"\n";
+    }
     return out.str();
 }
 void App::paint(int p){

@@ -16,13 +16,16 @@ int main(int argc,char** argv) try {
     auto root=fs::canonical("/proc/self/exe").parent_path();
     auto dir=root/"scenarios";
     if(!fs::is_directory(dir)) dir=root.parent_path()/"share/jarnfront/scenarios";
-    string png; bool smoke=false;
+    auto campaignDir=dir.parent_path()/"campaign";
+    string png; bool smoke=false,begin=false;
     vector<fs::path> paths;
     for(int i=1;i<argc;++i){
         string a=argv[i];
         if(a=="--screenshot" && i+1<argc) png=argv[++i];
+        else if(a=="--campaign")begin=true;
+        else if(a=="--campaign-dir" && i+1<argc){campaignDir=argv[++i];begin=true;}
         else if(a=="--smoke")smoke=true;
-        else if(a=="--help"){std::cout<<"jarnfront [scenario.front ...] [--screenshot bild.png]\n";return 0;}
+        else if(a=="--help"){std::cout<<"jarnfront [scenario.front ...] [--campaign] [--campaign-dir katalog] [--screenshot bild.png]\n";return 0;}
         else paths.push_back(a);
     }
     if(paths.empty()){
@@ -35,6 +38,17 @@ int main(int argc,char** argv) try {
     fs::path home=getenv("HOME")?getenv("HOME"):".";
     fs::path state=getenv("XDG_STATE_HOME")?fs::path(getenv("XDG_STATE_HOME")):home/".local/state";
     App app(data,state/"jarnfront/parti.jf");
+    if(fs::is_directory(campaignDir)){
+        vector<fs::path> stages;
+        for(auto& file:fs::directory_iterator(campaignDir))
+            if(file.path().extension()==".front")stages.push_back(file.path());
+        std::sort(stages.begin(),stages.end());
+        for(auto& path:stages)app.missions.push_back(readFile(path));
+    }
+    if(begin){
+        app.startCampaign();
+        if(!app.campaign)throw std::runtime_error(app.notice);
+    }
     auto surface=cairo_image_surface_create(CAIRO_FORMAT_ARGB32,W,H);
     auto c=cairo_create(surface);
     app.draw(c);

@@ -32,6 +32,7 @@ int main(){
                 for(auto& u:m.units)u.side^=1;
                 for(auto& site:m.sites) if(site.owner>=0)site.owner^=1;
                 std::swap(m.base[0],m.base[1]); std::swap(m.side[0],m.side[1]);
+                std::swap(m.leaders[0],m.leaders[1]);
             }
             Session session(m); auto& g=session.game;
             while(g.winner<0){

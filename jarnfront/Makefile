@@ -2,27 +2,31 @@ CXX ?= g++
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 CPPFLAGS += -Isrc -std=c++17
 LDLIBS = -l:libSDL2-2.0.so.0 -l:libcairo.so.2
-CORE = src/engine.cpp src/sight.cpp src/scenario.cpp src/ai.cpp
-UI = src/editor.cpp src/app.cpp src/view.cpp
-HEADERS = $(wildcard src/*.hpp)
+CORE = src/engine.o src/campaign.o src/morale.o src/sight.o src/scenario.o src/ai.o
+UI = src/editor.o src/app.o src/view.o
 .PHONY: all clean test deb
 all: jarnfront
-jarnfront: $(CORE) $(UI) src/main.cpp $(HEADERS)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(filter %.cpp,$^) $(LDLIBS) -o $@
-sim: $(CORE) tests/sim.cpp $(HEADERS)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(filter %.cpp,$^) -o $@
-check: $(CORE) $(UI) tests/check.cpp $(HEADERS)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(filter %.cpp,$^) $(LDLIBS) -o $@
-test: jarnfront sim check fog-test
+%.o: %.cpp
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+jarnfront: $(CORE) $(UI) src/main.o
+sim: $(CORE) tests/sim.o
+series-test: $(CORE) tests/series.o
+balance: $(CORE) tests/balance.o
+check: $(CORE) $(UI) tests/check.o
+fog-test: $(CORE) $(UI) tests/fog.o
+campaign-test: $(CORE) $(UI) tests/campaign.o
+jarnfront check fog-test campaign-test:
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+sim balance series-test:
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ -o $@
+test: jarnfront sim check fog-test campaign-test
 	./check
 	./fog-test
+	./campaign-test
 	./sim scenarios/*.front
 	SDL_VIDEODRIVER=dummy ./jarnfront --smoke
 deb: jarnfront
 	sh packaging/deb.sh
 clean:
-	rm -f jarnfront sim check balance fog-test
-balance: $(CORE) tests/balance.cpp $(HEADERS)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(filter %.cpp,$^) -o $@
-fog-test: $(CORE) $(UI) tests/fog.cpp $(HEADERS)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(filter %.cpp,$^) $(LDLIBS) -o $@
+	rm -f jarnfront sim check balance fog-test campaign-test series-test src/*.o src/*.d tests/*.o tests/*.d
+-include $(wildcard src/*.d tests/*.d)

@@ -12,10 +12,21 @@ struct Type {
     Role role;
     int speed, range, attack, defense, ammo;
 };
+enum class Trait { steady, mentor, logistics };
+struct Commander {
+    string name;
+    Trait trait;
+    string ability() const;
+};
 struct Unit {
     int side, type, pos, hp=10, ammo=0;
     bool moved=false, done=false, dug=false;
     bool watching=false, scanning=false;
+    int morale=80, xp=0, isolated=0, core=0, captured=0;
+    bool veteran() const { return xp>=6; }
+    bool panic() const { return morale<=20; }
+    string state() const;
+    int bonus() const {return int(veteran())-int(morale<45);}
 };
 struct Site {
     int pos, points, owner=-1;
@@ -24,6 +35,7 @@ struct Site {
 struct Scenario {
     string title, brief;
     string side[2];
+    Commander leaders[2]={{"Liv Berg",Trait::steady},{"Nils Falk",Trait::mentor}};
     int width=0, height=0, rounds=0, supply=0, rescue=0;
     int base[2]={-1,-1};
     string cells;
@@ -42,7 +54,7 @@ struct Scenario {
     string write() const;
     static Scenario read(std::istream&);
 };
-enum class Op { move, attack, hold, rescue, end, scan, ambush };
+enum class Op { move, attack, hold, rescue, end, scan, ambush, rally };
 struct Order { Op op; int id=-1, target=-1; };
 struct Paths {
     vector<int> cost, prev;
@@ -68,13 +80,20 @@ struct Game {
     vector<string> log;
     std::array<Intel,2> intel;
     bool fog=true, locked=false;
-    explicit Game(const Scenario&,bool fog=true);
+    int rules=3;
+    bool rallied=false;
+    std::array<int,2> prisoners{}, retreats{};
+    explicit Game(const Scenario&,bool fog=true,int version=3);
+    bool canRally(int id) const;
+    int rallyValue() const;
+    int retreatRoute(int id) const;
+    bool surrounded(int id) const;
     Game observed(int viewer) const;
     void survey();
     bool canScan(int id) const;
     bool canAmbush(int id) const;
     int sight(const Unit& u) const;
-    Game(Scenario&&,bool=true)=delete;
+    Game(Scenario&&,bool=true,int=3)=delete;
     int at(int p) const;
     bool ready(int id) const;
     int zone(int p, int enemy) const;
@@ -86,6 +105,10 @@ struct Game {
     Order think() const;
     private:
     void report(const string& event,int audience=-1);
+    void pressure(int id,int damage,bool surprise=false);
+    void promote(int id,int points);
+    void checkDefeat();
+    void regroup(const vector<int>& net);
     void move(int id,const vector<int>& path);
     Order plan() const;
     void finish();
