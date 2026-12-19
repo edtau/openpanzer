@@ -1,0 +1,29 @@
+front 1 7 5 0
+title Slaget vid Rönnhed
+brief Håll stensättningen i mitten eller ta båda flankerna. Ryttare kan passera intill fienden. Bågskyttar måste stå still för att skjuta.
+map 9 7
+...^..FFF
+FF.T..F..
+.F...^F..
+...-T-...
+..F^...F.
+..F..T.FF
+FFF..^...
+side 0 A4 Västanlid
+side 1 I4 Östanlid
+site D2 2 Kullen
+site E4 3 Stensättningen
+site F6 2 Vadet
+type b gun 2 2 5 1 4 Bågskyttar
+type i foot 2 1 6 2 5 Spjutmän
+type r scout 4 1 5 1 4 Ryttare
+unit 0 r B1
+unit 0 i C3
+unit 0 b B5
+unit 0 i C5
+unit 0 r C6
+unit 1 r H1
+unit 1 i G3
+unit 1 b H5
+unit 1 i G5
+unit 1 r H7

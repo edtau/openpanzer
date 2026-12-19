@@ -1,0 +1,31 @@
+front 1 8 8 4
+title Sundets broar
+brief Ta broarna och håll dem i åtta rundor. Evakuera byn vid F5 för fyra extrapoäng.
+map 11 8
+FF..^~..^FF
+.F...~.FF..
+.T---=---T.
+..F..~..F..
+^...FTF...^
+.F...~...F.
+..---=---..
+FF..^~.^.FF
+side 0 A4 Västra kåren
+side 1 K4 Östra kåren
+site F3 2 Norrbron
+site F7 2 Sydbron
+village F5
+type i foot 3 1 6 2 4 Infanteri
+type p armor 4 1 7 3 3 Pansar
+type a gun 2 3 6 1 3 Artilleri
+type r scout 5 1 5 1 4 Spaning
+unit 0 p C3
+unit 0 i B2
+unit 0 a B4
+unit 0 r C6
+unit 0 i B7
+unit 1 p I7
+unit 1 i J6
+unit 1 a J5
+unit 1 r I3
+unit 1 i J2

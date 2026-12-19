@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Järnfront
+GenericName=Turbaserat strategispel
+Comment=Spela slag på hexkarta eller bygg ett eget scenario
+Exec=jarnfront
+Icon=jarnfront
+Terminal=false
+Categories=Game;StrategyGame;
+Keywords=Strategi;Hex;Taktik;
