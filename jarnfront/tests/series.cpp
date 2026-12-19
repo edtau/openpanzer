@@ -6,7 +6,7 @@
 using namespace front;
 // Evaluate all pairs of commanders for the bundled campaign.
 int main(){
-    std::cout<<"blue,red,stage1,stage2,stage3,blue_points,red_points,blue_core_lost,red_core_lost,retreats,pow_strength\n";
+    std::cout<<"blue,red,stage1,stage2,stage3,blue_points,red_points,blue_core_lost,red_core_lost,retreats,pow_strength,blue_reputation,red_reputation,sheltered,in_transit,in_camps,damage\n";
     for(auto blue:{"steady","mentor","logistics"})
     for(auto red:{"steady","mentor","logistics"}){
         vector<string> files;
@@ -28,9 +28,12 @@ int main(){
             prisoners+=g.prisoners[0]+g.prisoners[1];
             if(!series.advance(session))break;
         }
+        auto& g=session.game;
         auto score=series.standings(session.game);
         auto lost=series.lost;
         for(auto& u:session.game.units)if(u.core&&!u.hp)++lost[u.side];
-        std::cout<<","<<score[0]<<","<<score[1]<<","<<lost[0]<<","<<lost[1]<<","<<retreat<<","<<prisoners<<"\n";
+        std::cout<<","<<score[0]<<","<<score[1]<<","<<lost[0]<<","<<lost[1]<<","<<retreat<<","<<prisoners
+            <<","<<g.civil.reputation[0]<<","<<g.civil.reputation[1]<<","<<g.civil.sheltered
+            <<","<<g.travelling()<<","<<g.civil.camps[0]+g.civil.camps[1]<<","<<g.legacy().repairsDue<<"\n";
     }
 }

@@ -1,4 +1,4 @@
-front 1 9 6 5
+front 1 7 6 5
 title Gränspasset
 brief Försvara passet vid F4 och rädda invånarna i två byar. Fienden har fler förband. Skogen bromsar pansar.
 map 11 8
@@ -23,6 +23,7 @@ type a gun 2 3 6 1 2 Haubits
 type r scout 5 1 5 1 3 Spaning
 type v foot 3 1 7 4 4 Veteraner
 unit 0 v F4
+profile F4 0 70 6
 unit 0 v C3
 unit 0 a D5
 unit 0 r B6

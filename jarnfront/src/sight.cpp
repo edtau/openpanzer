@@ -35,10 +35,11 @@ bool Game::canAmbush(int id) const {
     auto& u=units[id];
     auto role=s->types[u.type].role;
     return (rules<3 || !u.panic()) && (role==Role::foot || role==Role::scout) && u.ammo>0 &&
-           s->cover(u.pos)>=2 && !zone(u.pos,1-active);
+           cover(u.pos)>=2 && !zone(u.pos,1-active);
 }
 Game::Game(const Scenario& data,bool limited,int version):s(&data),units(data.units),
     sites(data.sites),villages(data.villages),fog(limited),rules(limited?version:1){
+    if(rules>=4)initCivil();
     for(auto& u:units)if(!fog || u.side==active)u.watching=false;
     survey();
     locked=false;
@@ -122,11 +123,12 @@ void Game::move(int id,const vector<int>& path){
             enemy.watching=false;
             --enemy.ammo;
             int loss=std::clamp(s->types[enemy.type].attack-s->types[u.type].defense
-                                -s->cover(p),1,4);
+                                -cover(p),1,4);
             loss=std::min(loss,u.hp);
             u.hp-=loss;u.done=true;locked=true;
             report("Bakhåll "+s->coord(enemy.pos)+" → "+s->coord(p)+"   −"+std::to_string(loss));
             if(rules>=3){
+                if(rules>=4)impactAt(p,enemy.side);
                 pressure(id,loss,true);
                 promote(trigger,2);
                 checkDefeat();

@@ -28,6 +28,8 @@ std::array<int,2> Campaign::standings(const Game& g)const{
     auto totals=points;
     if(g.winner==2){++totals[0];++totals[1];}
     else if(g.winner>=0)totals[g.winner]+=2;
+    if(finalStage() && g.winner>=0)
+        for(int a:{0,1})totals[a]+=g.politicalBonus(a);
     return totals;
 }
 bool Campaign::advance(Session& session){
@@ -54,10 +56,13 @@ bool Campaign::advance(Session& session){
     }
     for(auto& u:g.units)if(u.core && !u.hp)++lost[u.side];
     for(int a:{0,1})prisoners[a]+=g.prisoners[a];
+    int rules=g.rules;
+    if(rules>=4)next.inherited=g.legacy();
     points=standings(g);
     completed.push_back(session.serialize());
     bool hotseat=session.humanBoth;
     session=Session(current());
+    if(rules==3)session.game=Game(current(),true,3);
     session.humanBoth=hotseat;
     return true;
 }
@@ -88,7 +93,9 @@ std::unique_ptr<Campaign> Campaign::load(std::istream& in,Session& destination){
     auto series=std::make_unique<Campaign>(raw);
     Session restored(series->current());
     for(int i=0;i<=index;++i){
-        if(!restored.restore(block(in)) || restored.game.rules!=3 ||
+        int previous=restored.game.rules;
+        if(!restored.restore(block(in)) || restored.game.rules<3 ||
+           (i>0 && restored.game.rules!=previous) ||
            (i<index && !series->advance(restored)))throw std::runtime_error("Fel i orderhistoriken");
     }
     if(in>>tag)throw std::runtime_error("Extra data");

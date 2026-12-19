@@ -16,6 +16,10 @@ leader 1 mentor Nils Falk
 site F4 2 Signalhöjden
 site F6 1 Södra posteringen
 village G2
+district C3 680 2 3 1
+district I3 720 3 2 1
+district G2 190 1 2 0
+district F6 380 2 2 0
 type i foot 3 1 6 2 4 Infanteri
 type p armor 4 1 7 3 3 Pansar
 type a gun 2 3 6 1 3 Artilleri

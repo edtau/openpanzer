@@ -152,6 +152,13 @@ Scenario Scenario::read(std::istream& f) {
             unique(taken,p);
             require(bool(in>>value) && value>=1 && value<=20,"Målpoäng");
             s.sites.push_back({p,value,-1,label(in,28)});
+        }else if(k=="district"){
+            int p=location(in),people,food,water,hospital;
+            require(bool(in>>people>>food>>water>>hospital) && people>=1 && people<=50000 &&
+                    food>=0 && food<=6 && water>=0 && water<=6 && (hospital==0||hospital==1),
+                    "Kontrollera folkmängd, mat, vatten och sjukhus");
+            for(auto& d:s.districts)require(d.pos!=p,"Dubbel ort");
+            s.districts.push_back({p,people,food,water,bool(hospital)});
         }else if(k=="village"){
             int p=location(in); unique(taken,p);
             s.villages.push_back(p);
@@ -171,6 +178,10 @@ Scenario Scenario::read(std::istream& f) {
         }
     }
     for(int p:taken) require(seen[p],"Avskuren plats "+s.coord(p));
+    for(auto& d:s.districts)
+        require(seen[d.pos] && (s.cells[d.pos]=='T' ||
+                std::find(s.villages.begin(),s.villages.end(),d.pos)!=s.villages.end()),
+                "Ort kräver by eller bebyggelse");
     int count[2]={};
     for(auto& u:s.units){
         require(seen[u.pos] && u.pos!=s.base[1-u.side],"Felaktig startposition");

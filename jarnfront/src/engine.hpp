@@ -32,7 +32,26 @@ struct Site {
     int pos, points, owner=-1;
     string name;
 };
+struct District {
+    int pos, residents, food, water;
+    bool hospital;
+};
+struct CivilRecord {
+    std::array<int,2> reputation{}, camps{};
+    int sheltered=0, repairsDue=0;
+};
+struct Town {
+    int people=-1, food=0, water=0, damage=0, patients=0;
+    bool hospital=false;
+    std::array<int,2> trust{50,50};
+};
+struct Column {
+    int pos, people, destination;
+    bool escorted;
+};
 struct Scenario {
+    vector<District> districts;
+    CivilRecord inherited; // Rebuilt by replay, never read from a map file.
     string title, brief;
     string side[2];
     Commander leaders[2]={{"Liv Berg",Trait::steady},{"Nils Falk",Trait::mentor}};
@@ -54,7 +73,7 @@ struct Scenario {
     string write() const;
     static Scenario read(std::istream&);
 };
-enum class Op { move, attack, hold, rescue, end, scan, ambush, rally };
+enum class Op { move, attack, hold, rescue, end, scan, ambush, rally, aid, repair, treat, shelter };
 struct Order { Op op; int id=-1, target=-1; };
 struct Paths {
     vector<int> cost, prev;
@@ -80,10 +99,21 @@ struct Game {
     vector<string> log;
     std::array<Intel,2> intel;
     bool fog=true, locked=false;
-    int rules=3;
+    CivilRecord civil;
+    vector<Town> towns; // One slot per hex, including bridges.
+    vector<Column> columns;
+    std::array<int,2> stock{};
+    int rules=4;
+    int cover(int p) const;
+    bool blocked(int p) const;
+    bool resistance(int p,int side) const;
+    bool canCivil(Order o) const;
+    int travelling() const;
+    int politicalBonus(int side) const;
+    CivilRecord legacy() const;
     bool rallied=false;
     std::array<int,2> prisoners{}, retreats{};
-    explicit Game(const Scenario&,bool fog=true,int version=3);
+    explicit Game(const Scenario&,bool fog=true,int version=4);
     bool canRally(int id) const;
     int rallyValue() const;
     int retreatRoute(int id) const;
@@ -93,7 +123,7 @@ struct Game {
     bool canScan(int id) const;
     bool canAmbush(int id) const;
     int sight(const Unit& u) const;
-    Game(Scenario&&,bool=true,int=3)=delete;
+    Game(Scenario&&,bool=true,int=4)=delete;
     int at(int p) const;
     bool ready(int id) const;
     int zone(int p, int enemy) const;
@@ -104,6 +134,11 @@ struct Game {
     bool apply(Order);
     Order think() const;
     private:
+    void initCivil();
+    void impactAt(int pos,int attacker);
+    void dispatch(int pos,int side,bool escorted);
+    void civilRound();
+    void civilOrder(Order o);
     void report(const string& event,int audience=-1);
     void pressure(int id,int damage,bool surprise=false);
     void promote(int id,int points);

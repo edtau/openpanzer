@@ -26,7 +26,7 @@ struct Board {
         return -1;
     }
 };
-enum Button { end=1,hold,rescue,next,undo,save,load,menu,help,supply,back,mode,editor,scan,ambush,vision,handover,fieldGuide,moraleGuide,staff,rally,series,chooseBlue,chooseRed,beginSeries,advanceStage,priorPage,nextPage,exportDraft,swapTeam,cycle,scenario=100,tool=200 };
+enum Button { end=1,hold,rescue,next,undo,save,load,menu,help,supply,back,mode,editor,scan,ambush,vision,handover,fieldGuide,moraleGuide,staff,rally,series,chooseBlue,chooseRed,beginSeries,advanceStage,priorPage,nextPage,exportDraft,swapTeam,cycle,civilians,refugees,scenario=100,tool=200,relief=300 };
 struct Hit {
     double x,y,w,h; int action;
     bool contains(int a,int b)const{return a>=x && a<x+w && b>=y && b<y+h;}

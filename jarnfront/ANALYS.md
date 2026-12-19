@@ -38,24 +38,32 @@ En avskuren enhet förlorar 10, 14, 18 och därefter 20 moral per egen tur före
 
 [Sparsystemet för fälttåg](src/campaign.cpp) läser om den inbäddade serien och spelar upp tidigare order. [Testerna](tests/campaign.cpp) prövar bland annat att en kapitulation i första slaget fortfarande gäller efter omladdning och övergång till tredje slaget. De testar också en skadad veterans styrka, avvisning av avklippta filer och byte av spelare på samma dator.
 
-## 5. Balansprov
+## 5. Civilsamhälle i 0.4
+
+[De civila reglerna](src/civilians.cpp) använder en ort per bebyggd ruta eller by. Vid en träff i en bebodd ort tillkommer vårdbehov för ungefär tio procent av befolkningen. Upp till en fjärdedel flyr. De vårdbehövande stannar i orten fram till vård eller organiserad evakuering. Vid evakuering lämnar alla kvarvarande orten. Modellen räknar personer, utan individuella livsöden, dödsfall eller vårdprioritering under transport.
+
+En sökning från respektive depå beräknar öppna vägar på nytt efter varje runda. Den använder offentliga skador, utan att läsa positioner för dolda förband. Partisaner motsvaras av ett lokalt avbrott i militärt underhåll. De är inga egna spelpjäser. Politiska följder mäts i anseende och fälttågspoäng. Mellan olika kartor överförs anseende, antalet i säkerhet, läger och en återuppbyggnadskostnad för nästa slag. Orternas egna lager och patientlistor stannar på sina kartor.
+
+[Regeltesterna](tests/civilians.cpp) kontrollerar bland annat att en grupp kan bli avskuren och fortsätta efter reparation, att summan av personer bevaras på kartan, att läger kan avvecklas i nästa slag och att en återläst kampanj får samma utfall. Se [spelarhandboken](README.md) för de valda spelvärdena. De är avsedda för spelbalans.
+
+## 6. Balansprov
 
 Programmet balance varierar fyra förbands placeringar och spelar varje giltig uppställning med båda turordningarna. Vid sidbyte följer befälets egenskap med respektive styrka. Vinnaren redovisas med den ursprungliga sidans nummer.
 
 | Karta | Partier | Sida 0 vann | Sida 1 vann | Oavgjort | Reträtter | Partier med fångar |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Sundets broar](tests/01-sund.csv) | 420 | 243 | 165 | 12 | 576 | 54 |
-| [Gränspasset](tests/02-pass.csv) | 288 | 153 | 135 | 0 | 687 | 255 |
-| [Slaget vid Rönnhed](tests/03-hed.csv) | 288 | 147 | 141 | 0 | 725 | 167 |
+| [Sundets broar](tests/01-sund.csv) | 420 | 273 | 117 | 30 | 696 | 45 |
+| [Gränspasset](tests/02-pass.csv) | 288 | 132 | 156 | 0 | 564 | 243 |
+| [Slaget vid Rönnhed](tests/03-hed.csv) | 288 | 103 | 185 | 0 | 565 | 123 |
 
-Av 996 partier avgjordes 198 vid rundgränsen. Resten avgjordes när minst en sida saknade stridsdugliga förband. I Gränspasset vann sidan som började bara 45 av 288 gånger. Det är en tydlig kvarvarande obalans trots jämnare totalsiffror per armé. I kolumnerna captured0 och captured1 räknas styrkepoäng, inte antal förband.
+Av 996 partier avgjordes 245 vid rundgränsen. Förstasidan vann 147, 102 respektive 123 gånger på de tre kartorna. I Gränspasset vann Nordarmén först 228 av 288. Med sju rundor och sex erfarenhet samt 70 moral hos försvararna vid F4 vann Nordarmén 156 av 288. Uppställningen har valts med ledning av samma provserie. I kolumnerna captured0 och captured1 räknas styrkepoäng.
 
-I [Västerleden](tests/series.csv) spelade datorn de nio kombinationerna av befäl. Blå vann fyra fälttåg och röd fem. Blå vann sex öppningsslag, fyra andra slag och fem slutstrider. Med Liv Berg och Nils Falk förlorade blå första slaget men vann fälttåget med 4–2. Uppställningarna har justerats utifrån provserierna. Samma deterministiska AI spelar båda sidor. Resultaten är en kontroll av spelreglerna och ger ingen uppskattning av människors vinstchanser.
+I [Västerleden](tests/series.csv) spelade datorn de nio kombinationerna av befäl. Blå vann fem fälttåg och röd fyra. I tre fall hade blå ett militärt övertag med 4–2 och förlorade med 4–5. Med Liv Berg och Nils Falk vann röd med 4–2. Samma deterministiska dator spelar båda sidor. Resultaten säger inget säkert om människors vinstchanser.
 
-## 6. Prioritering för fortsatt utveckling
+## 7. Prioritering för fortsatt utveckling
 
-1. **Uppdragsbalans.** Utvärdera turordningen i Gränspasset och hur ofta alla förband försvinner före poängräkningen.
-2. **Civila och infrastruktur.** Låt evakuering ta flera turer med säkra vägar och en faktisk mottagningsplats.
-3. **Fler uppdrag.** Inför fördröjningsstrid, eskort till utgångspunkt och överlevnad som egna segerregler. I dag är evakuering en enskild order på byns ruta.
+1. **Uppdragsbalans.** Utvärdera fördelen med att agera sist, särskilt på Sundets broar.
+2. **Civila och infrastruktur.** Ge kartverkstaden reglage för anpassade orter och stöd för återbesök på en karta.
+3. **Fler uppdrag.** Inför fördröjningsstrid, eskort till utgångspunkt och överlevnad som egna segerregler.
 4. **Regelpaket per epok.** Separera sikt, vapenverkan och förflyttning från de fyra grundrollerna. Lägg till individuella symboler, sjö- och luftlager, väder och större kartor först när regelpaketen klarar regressionstesterna.
 5. **Vidare portning.** Prioritera de delar av originalets kampanjflöde och utrustningssystem som behövs. Originalets sparfiler, XML-kartor, grafik, musik, förbandsdatabas och kampanjer ingår inte. Ingen automatisk konvertering har gjorts.

@@ -33,8 +33,8 @@ int Game::retreatRoute(int id) const {
     auto& u=units.at(id);
     int target=-1,best=-10000;
     for(int p:s->around(u.pos)){
-        if(s->cells[p]=='~' || at(p)>=0 || zone(p,1-u.side))continue;
-        int value=3*s->cover(p)-4*s->distance(p,s->base[u.side])+zone(p,u.side);
+        if(blocked(p) || at(p)>=0 || zone(p,1-u.side))continue;
+        int value=3*cover(p)-4*s->distance(p,s->base[u.side])+zone(p,u.side);
         if(value>best){best=value;target=p;}
     }
     return target;

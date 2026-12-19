@@ -298,6 +298,24 @@ void App::draw(cairo_t* c){
     for(auto& site:g.sites) badge(site.pos,"★ "+to_string(site.points),site.owner<0?gold:sideColor[site.owner],site.owner<0?ink:ivory);
     for(int p:g.villages) badge(p,"+ "+to_string(s.rescue),0x22654e,ivory);
     for(int a:{0,1})badge(s.base[a],"DEPÅ",sideColor[a],ivory);
+    if(g.rules>=4){
+        vector<int> passing(s.cells.size());
+        for(auto& col:g.columns)passing[col.pos]+=col.people;
+        for(int p=0;p<int(s.cells.size());++p){
+            auto& t=g.towns[p];auto a=b.center(p);
+            if(g.blocked(p) && t.damage==2){
+                d.hex(a.x,a.y,b.r-4);d.stroke(0xd55c3b,4);
+            }
+            string tag=t.damage==2?"×":t.damage?"!":t.hospital?"H":"";
+            if(g.resistance(p,eye))tag+=" P";
+            if(passing[p])tag+=" ›"+to_string(passing[p]);
+            if(tag.empty())continue;
+            double y=a.y+29*scale;
+            double w=min(64.,max(22.,d.font(tag,11,true)+10))*scale;
+            d.box(a.x-w/2,y-8*scale,w,17*scale,t.damage?sideColor[1]:ink,4*scale);
+            d.text(a.x,y+4*scale,tag,11*scale,t.damage?ivory:passing[p]?gold:mint,true,1,w-4);
+        }
+    }
     int contacts=0;
     for(auto& u:g.units)if(u.side!=eye && u.hp)++contacts;
     if(notice.empty())d.text(42,747,g.fog?"SIKT   /   "+to_string(contacts)+" synliga fiendeförband":"ÖPPEN KARTA   /   0.1",14,ink,true);
@@ -336,7 +354,7 @@ void App::draw(cairo_t* c){
     else if(hover>=0){
         row1=s.coord(hover)+"   "+s.terrain(hover);
         for(auto& site:g.sites) if(site.pos==hover)row1=s.coord(hover)+"   "+site.name+"   +"+to_string(site.points);
-        row2="Terrängskydd +"+to_string(s.cover(hover));
+        row2="Terrängskydd +"+to_string(g.cover(hover));
         row3=net[hover]>=0?"Försörjd ruta":"Utanför försörjningslinjen";
         if(other>=0){
             auto& u=g.units[other];
@@ -345,7 +363,7 @@ void App::draw(cairo_t* c){
             if(h.hit) row3="Anfall   −"+to_string(h.hit)+" fiende   /   −"+to_string(h.counter)+" eget";
             else if(u.watching)row3="Bakhåll upptäckt";
             else if(u.scanning)row3="Aktiv spaning";
-            else row3="Ammunition "+to_string(u.ammo)+"   •   Terrängskydd +"+to_string(s.cover(hover));
+            else row3="Ammunition "+to_string(u.ammo)+"   •   Terrängskydd +"+to_string(g.cover(hover));
         }else if(paths.cost[hover]>0){
             row3="Flytta   •   "+to_string(paths.cost[hover])+" steg";
             if(g.zone(hover,1-side))row3+="   •   Fiendezon";
@@ -355,6 +373,16 @@ void App::draw(cairo_t* c){
             if(m.pos==hover && !intel.visible[i] && other<0){
                 row2=s.types[m.type].name+" • senast sedd runda "+to_string(m.turn);
                 row3="Osäker position";
+            }
+        }
+        if(g.rules>=4){
+            auto& t=g.towns[hover];
+            if(t.people>=0 || s.cells[hover]=='='){
+                if(h.hit)row1=s.coord(hover)+(t.people>0?"   Civil risk   −":"   Skaderisk   −")+
+                    to_string(t.damage<2?(t.people>0?5:2):(t.people>0?1:0))+" anseende";
+                else if(g.blocked(hover))row1=s.coord(hover)+"   Förstörd bro   •   C";
+                else if(t.people>=0)row1=s.coord(hover)+"   "+to_string(t.people)+" inv.   •   "+
+                    (t.hospital?"Sjukhus":"Ort")+"   C";
             }
         }
         if(showVision && sel){
@@ -405,13 +433,111 @@ void App::draw(cairo_t* c){
     btn(save,446,784,116,42,"Spara  F5",!ai());
     btn(load,572,784,124,42,"Ladda  F9",!ai());
     btn(vision,706,784,100,42,"Sikt  V",g.fog&&sel,showVision?mint:0x30474c,showVision?ink:ivory);
-    d.text(888,811,session.humanBoth?"Två spelare":"Mot datorn",14,muted,true,1);
+    if(g.rules>=4)btn(civilians,816,784,142,42,"Civilt   C",true,mint,ink);
+    else d.text(888,811,session.humanBoth?"Två spelare":"Mot datorn",14,muted,true,1);
     btn(live?end:campaign?staff:menu,988,781,308,48,live?(ai()?"Datorn spelar …":"Avsluta turen    ↵"):campaign?"Slagrapport och fälttåg":"Nytt slag",ours||!live,gold,ink);
     if(!notice.empty()){
         d.box(174,720,620,42,ink,8);d.text(484,747,notice,16,ivory,true,1,600);
     }
     if(!overlay)return;
     buttons.clear();d.box(0,0,W,H,0x001318,0,.68);
+    if(overlay==civilians || overlay==refugees){
+        const auto& record=g.civil;
+        const bool transit=overlay==refugees;
+        int local=0,sick=0;
+        vector<int> places;
+        for(int p=0;p<int(g.towns.size());++p){
+            auto& t=g.towns[p];
+            if(t.people>=0 || s.cells[p]=='=' || (p==s.base[eye] && record.camps[eye]))
+                places.push_back(p);
+            local+=max(0,t.people);
+            sick+=t.patients;
+        }
+        d.box(93,52,1134,735,ink,16);
+        d.text(136,114,transit?"På flykt":"Civilrapport",34,ivory,true,0,450,1);
+        d.text(137,145,s.title+"    /    Runda "+to_string(g.turn)+" av "+to_string(s.rounds),16,muted,true,0,490);
+        btn(transit?civilians:refugees,726,89,292,46,transit?"←   Orter och broar":"Flyktingströmmar   →",true,mint,ink);
+        btn(back,1032,89,150,46,"Stäng  Esc");
+        auto card=[&](int i,string name,string value,int color){
+            int x=136+211*i;
+            d.box(x,173,201,81,0x0f242a,7);
+            d.text(x+15,199,name,12,muted,true);
+            d.text(x+15,235,value,24,color,true,0,171);
+        };
+        card(0,"BOENDE  /  VÅRDBEHOV",to_string(local)+"  /  "+to_string(sick),ivory);
+        card(1,"PÅ VÄG  /  I LÄGER",to_string(g.travelling())+"  /  "+to_string(record.camps[0]+record.camps[1]),gold);
+        card(2,"I SÄKERHET TOTALT",to_string(record.sheltered),mint);
+        card(3,"ANSEENDE   BLÅ  /  RÖD",to_string(record.reputation[0])+"  /  "+to_string(record.reputation[1]),ivory);
+        card(4,"EGNA FÖRNÖDENHETER",to_string(g.stock[eye])+" kvar",mint);
+        int length=transit?int(g.columns.size()):int(places.size());
+        int first=page*6;
+        d.box(136,274,1045,36,0x30474c,5);
+        auto heading=[&](int x,string label){d.text(x,298,label,12,ivory,true);};
+        heading(150,"RUTA");
+        if(transit){
+            heading(264,"PERSONER");heading(480,"TILL DEPÅ");heading(687,"ORSAK");heading(940,"FÖRFLYTTNING");
+        }else{
+            heading(226,"PLATS");heading(375,"INV.");heading(450,"VÅRD");heading(528,"MAT / VATTEN");
+            heading(659,"STÖD  B / R");heading(781,"ORDER");
+        }
+        for(int i=first;i<min(length,first+6);++i){
+            int y=340+44*(i-first);
+            if((i-first)%2==0)d.box(136,y-27,1045,42,0x203b42,4);
+            if(transit){
+                auto& c=g.columns[i];
+                d.text(150,y,s.coord(c.pos),16,ivory,true);
+                d.text(264,y,to_string(c.people),16,gold,true);
+                d.text(480,y,s.coord(s.base[c.destination]),16,ivory,true);
+                d.text(687,y,c.escorted?"Evakuering":"Strid eller brist",16,ivory);
+                d.text(940,y,"Högst 2 rutor / runda",15,mint);
+                continue;
+            }
+            int p=places[i];auto& t=g.towns[p];
+            bool camp=p==s.base[eye] && record.camps[eye];
+            bool town=t.people>=0;
+            string name=camp?"Läger":t.hospital?"Sjukhus":s.cells[p]=='='?"Bro":"Ort";
+            if(t.damage)name+=t.damage==2?"  ×":"  !";
+            if(g.resistance(p,eye))name+="  P";
+            d.text(150,y,s.coord(p),16,ivory,true);
+            d.text(226,y,name,15,t.damage?gold:t.hospital?mint:ivory,true,0,134);
+            d.text(375,y,town?to_string(t.people):"–",15,ivory,true,0,68);
+            d.text(450,y,town?to_string(t.patients):"–",15,t.patients?gold:muted);
+            if(town){
+                d.text(528,y,to_string(t.food)+"   /   "+to_string(t.water),15,min(t.food,t.water)<2?gold:ivory,true);
+                d.text(659,y,to_string(t.trust[0])+"  /  "+to_string(t.trust[1]),15,g.resistance(p,eye)?gold:ivory,true);
+            }
+            int x=780;
+            auto order=[&](Op op,string label){
+                btn(relief+256*(int(op)-int(Op::aid))+p,x,y-22,93,32,label,ours&&g.canCivil({op,selected,p}),mint,ink);
+                x+=98;
+            };
+            if(camp)order(Op::shelter,"Bostad");
+            if(town)order(Op::aid,"Hjälp");
+            if(t.damage)order(Op::repair,"Laga");
+            if(t.hospital)order(Op::treat,"Vårda");
+            if(!town && !t.damage && !camp)d.text(x,y,"Öppen för trafik",14,muted);
+        }
+        if(!length)d.text(660,443,transit?"Inga grupper är på väg.":"Det finns inga orter eller broar här.",19,muted,true,1);
+        if(length>6){
+            btn(priorPage,943,581,110,34,"Föreg.",page>0);
+            btn(nextPage,1064,581,114,34,"Nästa",first+6<length);
+        }
+        if(transit){
+            d.text(140,602,"I läger vid blå depå   "+to_string(record.camps[0])+"       Vid röd depå   "+to_string(record.camps[1]),16,gold,true);
+            d.text(140,641,"Grupper följer öppna landvägar. En förstörd bro kan stoppa dem tills den har lagats.",16,ivory);
+            d.text(140,670,"Kvarvarande grupper förs till läger i nästa slag. Välj Bostad vid egen depå för att hjälpa upp till 250.",16,ivory);
+        }else{
+            string who=sel?s.types[g.units[selected].type].name+"   "+s.coord(g.units[selected].pos):"Inget förband valt";
+            d.text(140,604,who+"     /     En order och en förnödenhet per insats på egen ruta eller intill.",15,mint,true,0,787);
+            d.text(140,642,"Hjälp ger mat, vatten och vård. Laga återställer ett skadesteg. Vårda ger förbandet upp till 3 styrka.",16,ivory,false,0,1032);
+            d.text(140,670,"!   Skadad      ×   Förstörd      P   Partisaner stoppar ert underhåll vid högst 25 i stöd. B / R står för blå och röd.",15,muted,false,0,1035);
+        }
+        d.line(137,698,1180,698,muted,1,.4);
+        string bonus=g.politicalBonus(0)?"Blå +3":g.politicalBonus(1)?"Röd +3":"Ingen bonus";
+        d.text(140,742,campaign?"Ett försprång på 10 i anseende ger tre extra poäng efter sista slaget.":"Anseende avgör politiska bonuspoäng i fälttåg. Här gäller slagets vanliga poäng.",16,gold,true,0,802);
+        if(campaign)d.text(1177,742,bonus,18,ivory,true,2);
+        return;
+    }
     d.box(210,81,900,676,ink,14);
     btn(back,960,106,120,40,"Stäng  Esc");
     if(overlay==series){
@@ -429,6 +555,7 @@ void App::draw(cairo_t* c){
         d.text(255,481,"Överlevande förband",21,mint,true);
         d.wrap(255,513,"Kärnförband behåller styrka och erfarenhet, får full ammunition och återhämtar 20 moral. Utslagna och tillfångatagna kärnförband försvinner permanent.",778,16,24,ivory);
         d.text(255,598,"Seger ger två fälttågspoäng. Oavgjort ger en per sida. Även efter förlust går du vidare.",16,ivory,false,0,790);
+        d.text(255,626,"Efter sista slaget ger ett försprång på minst 10 i anseende tre extra poäng.",16,gold,true,0,790);
         btn(beginSeries,255,648,355,58,"Starta fälttåget",true,gold,ink);
         d.text(637,683,"F5 sparar hela fälttåget.",16,muted);
         return;
@@ -484,7 +611,12 @@ void App::draw(cairo_t* c){
         }else d.text(255,606,"Veteran vid 6 erfarenhet. Skakat under 45 moral. Panik vid 20 eller lägre.",16,ivory,false,0,800);
         if(!live && campaign && !campaign->finalStage())btn(advanceStage,255,661,330,56,"Fortsätt till nästa slag",true,gold,ink);
         else btn(back,255,661,330,56,"Tillbaka till kartan",true,mint,ink);
-        d.text(1058,694,live?"K samlar ett förband per tur.":"Stäng rapporten och spara med F5.",15,muted,false,2,452);
+        if(g.rules>=4 && !campaign)btn(civilians,683,666,371,44,"Öppna civilrapporten   C");
+        else if(g.rules>=4 && campaign){
+            int bonus=g.politicalBonus(0)+g.politicalBonus(1);
+            string result=bonus?(g.politicalBonus(0)?"Blå":"Röd")+string(" +3"):"Ingen bonus";
+            btn(civilians,612,666,442,44,"Civilt   C     /     "+string(!live && campaign->finalStage()?"Politisk bonus":"Prognos")+"     "+result);
+        }else d.text(1058,694,live?"K samlar ett förband per tur.":"Stäng rapporten och spara med F5.",15,muted,false,2,452);
         return;
     }
     if(overlay==menu){
@@ -533,7 +665,8 @@ void App::draw(cairo_t* c){
         rule("Skydd   F","Skydd ger +2 i försvar tills du flyttar eller anfaller. Skog och bebyggelse ger +2, höjd +1. I skydd med försörjning och utan angränsande fiender återfår du 2 styrka per tur.");
         rule("Underhåll   S","Depån ger +1 ammunition per tur inom "+to_string(s.supply)+" rutor. En fiende på depån stoppar leveranser. Egna förband kan hålla korridoren öppen genom fiendezoner.");
         rule("Evakuera   E","Flytta till ett grönt plus och välj Evakuera. En by ger poäng en gång. Anfall, evakuering och skydd avslutar förbandets tur. Enter lämnar över turen.");
-        rule("Parti","Tab byter förband. U ångrar en order under samma tur. F5 sparar ett parti, F9 läser in det och M öppnar scenarier och tvåspelarläge.");
+        if(g.rules>=4)rule("Civilt   C","Välj ett förband intill orten eller bron. C visar hjälp, reparation och sjukvård. Vid högst 25 i lokalt stöd stoppar partisaner underhållet. F5 sparar, F9 laddar, M byter scenario.");
+        else rule("Parti","Tab byter förband. U ångrar en order under samma tur. F5 sparar ett parti, F9 läser in det och M öppnar scenarier och tvåspelarläge.");
     }
 }
 }

@@ -148,7 +148,7 @@ int main(){
         auto pts=app.campaign->standings(g);
         std::cout<<g.s->title<<" winner "<<g.winner<<" turns "<<g.turn
             <<" POW "<<g.prisoners[0]<<"/"<<g.prisoners[1]<<" campaign "<<pts[0]<<"/"<<pts[1]<<"\n";
-        CHECK(pts[0]+pts[1]==(stage+1)*2);
+        CHECK(pts[0]+pts[1]==(stage+1)*2+(stage==2?g.politicalBonus(0)+g.politicalBonus(1):0));
         app.action(staff);snap(app,"Rapport03_"+std::to_string(stage));
         if(stage<2)app.click(380,690);
     }

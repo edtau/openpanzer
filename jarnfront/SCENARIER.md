@@ -76,3 +76,14 @@ profile B3 1 65 6
 Raderna förutsätter att typen i redan finns. Ange profile direkt efter unit eller ambusher på samma ruta. Skriv ruta, förbandsnummer 0–999, moral 0–100 och erfarenhet 0–99. Exemplet skapar kärnförband 1 med 65 moral och veteranstatus. Noll anger ett lokalt förband. Utan profil startar förbandet som lokalt med 80 moral och noll erfarenhet. Efter första slaget tar överlevande kärnförband med sig sina värden från föregående slag.
 
 Befäl anges med leader, sida, egenskap och namn. Välj steady, mentor eller logistics. Fälttågets befälsval gäller för hela serien och har företräde framför kartornas egna namn och egenskaper. Redigera förbandsprofiler och fälttågsordning i textfiler. Den grafiska kartverkstaden arbetar med fristående slag.
+
+## 6. Städer, byar och sjukhus i 0.4
+
+Varje T ger 600 invånare, tre mat och tre vatten. Inom två rutor från en depå finns ett sjukhus. En by markerad med village får i stället 200 invånare, två mat, två vatten och inget sjukhus, även om den står på T. Ange egna värden i en textfil efter kartan. Här är två rader från Vadstället.
+
+~~~text
+district B3 840 2 2 1
+district D4 180 2 1 0
+~~~
+
+Ange koordinat, invånare (1–50 000), mat (0–6), vatten (0–6) och sjukhus (1 för ja, 0 för nej). Rutan måste vara en by eller T. En ort kan bara ha en sådan rad. Kartverkstaden bevarar värdena så länge orten finns kvar. Ett mål på en bro ger inga poäng medan bron är förstörd. I egna fälttåg behöver samma politiska sida behålla sitt nummer på alla kartor.

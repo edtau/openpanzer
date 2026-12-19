@@ -25,13 +25,13 @@ vector<int> Game::supplyMap(int side) const {
     vector<int> d(s->cells.size(),-1);
     std::queue<int> q;
     int base=s->base[side],i=at(base);
-    if(i>=0 && units[i].side!=side) return d;
+    if(blocked(base) || resistance(base,side) || (i>=0 && units[i].side!=side)) return d;
     d[base]=0; q.push(base);
     while(!q.empty()){
         int p=q.front(); q.pop();
         if(d[p]>=s->supply) continue;
         for(int v:s->around(p)){
-            if(d[v]>=0 || s->cells[v]=='~') continue;
+            if(d[v]>=0 || blocked(v) || resistance(v,side)) continue;
             int id=at(v);
             if(id<0 ? zone(v,1-side)>0 : units[id].side!=side) continue;
             d[v]=d[p]+1;
@@ -68,7 +68,7 @@ Paths Game::routes(int id) const {
         if(cost!=r.cost[p] || (p!=u.pos && t.role!=Role::scout && controlled[p])) continue;
         for(int v:s->around(p)){
             int next=cost+s->cost(v,u.type);
-            if(next>budget || occupied[v] || (r.cost[v]!=-1 && r.cost[v]<=next)) continue;
+            if(next>budget || blocked(v) || occupied[v] || (r.cost[v]!=-1 && r.cost[v]<=next)) continue;
             r.cost[v]=next; r.prev[v]=p; q.emplace(next,v);
         }
     }
@@ -85,7 +85,7 @@ Damage Game::preview(int id,int opponent) const {
     if(fog && t.role!=Role::gun && !s->clearLine(a.pos,b.pos))return {};
     auto impact=[&](const Unit& u,const Type& type,int hp,const Unit& v,const Type& def){
         int flank=zone(v.pos,u.side)>=2;
-        int cover=s->cover(v.pos)+(v.dug?2:0);
+        int cover=this->cover(v.pos)+(v.dug?2:0);
         if(type.role==Role::gun) cover/=2;
         int high=s->cells[u.pos]=='^';
         int close=type.role==Role::foot && s->cells[v.pos]=='T';
@@ -99,7 +99,7 @@ Damage Game::preview(int id,int opponent) const {
     return {hit,back};
 }
 bool Game::canRescue(int id) const {
-    return ready(id) && (rules<3 || !units[id].panic()) && find(villages.begin(),villages.end(),units[id].pos)!=villages.end();
+    return ready(id) && (rules<3 || !units[id].panic()) && (rules<4 || towns[units[id].pos].people>0) && find(villages.begin(),villages.end(),units[id].pos)!=villages.end();
 }
 void Game::capture(int id) {
     for(auto& m:sites) if(units[id].pos==m.pos && m.owner!=active){
@@ -109,7 +109,8 @@ void Game::capture(int id) {
 }
 void Game::finish(){
     if(active==1){
-        for(auto& m:sites) if(m.owner>=0) score[m.owner]+=m.points;
+        if(rules>=4)civilRound();
+        for(auto& m:sites) if(m.owner>=0 && !blocked(m.pos)) score[m.owner]+=m.points;
         if(turn>=s->rounds){
             timeLimit=true;
             winner=score[0]==score[1]?2:score[0]>score[1]?0:1;
@@ -161,6 +162,7 @@ bool Game::apply(Order o){
         if(fog)intel[1-active].messages.push_back(
             (intel[1-active].visible[o.id]?name:string("Okänd skytt"))+result);
         if(rules>=3){
+            if(rules>=4)impactAt(b.pos,active);
             pressure(o.target,d.hit);
             if(d.counter)pressure(o.id,d.counter);
             promote(o.id,b.hp?2:3);
@@ -172,7 +174,10 @@ bool Game::apply(Order o){
     }else if(o.op==Op::rescue && canRescue(o.id)){
         villages.erase(find(villages.begin(),villages.end(),u.pos));
         score[active]+=s->rescue;
-        report(s->coord(u.pos)+" evakuerad   +"+to_string(s->rescue));
+        if(rules>=4)dispatch(u.pos,active,true);
+        report(s->coord(u.pos)+" evakuering   +"+to_string(s->rescue));
+    }else if(canCivil(o)){
+        civilOrder(o);
     }else if(o.op==Op::hold){
         if(rules>=3)u.morale=min(100,u.morale+8);
         u.dug=true;report(name+" tog skydd",active);
@@ -211,11 +216,11 @@ string Session::serialize() const {
 bool Session::restore(const string& data){
     std::istringstream in(data);
     string tag; int count; Session next(*game.s);
-    if(!(in>>tag>>next.humanBoth>>count)||(tag!="JF1"&&tag!="JF2"&&tag!="JF3")||count<0||count>8000) return false;
-    if(tag!="JF3")next.game=Game(*game.s,tag=="JF2",tag[2]-'0');
+    if(!(in>>tag>>next.humanBoth>>count)||(tag!="JF1"&&tag!="JF2"&&tag!="JF3"&&tag!="JF4")||count<0||count>8000) return false;
+    if(tag!="JF4")next.game=Game(*game.s,tag!="JF1",tag[2]-'0');
     for(int n=0;n<count;++n){
         int op,id,target;
-        if(!(in>>op>>id>>target)||op<0||op>int(next.game.rules==3?Op::rally:next.game.fog?Op::ambush:Op::end)||!next.play({Op(op),id,target})) return false;
+        if(!(in>>op>>id>>target)||op<0||op>int(next.game.rules>=4?Op::shelter:next.game.rules==3?Op::rally:next.game.fog?Op::ambush:Op::end)||!next.play({Op(op),id,target})) return false;
     }
     if(in>>tag) return false;
     *this=std::move(next); return true;

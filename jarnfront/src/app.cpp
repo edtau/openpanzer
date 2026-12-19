@@ -107,6 +107,22 @@ void App::action(int button){
         if(button==back || button==end)overlay=0;
         return;
     }
+    if((button==civilians || button==refugees) && g.rules>=4 &&
+       (!overlay || overlay==staff || overlay==civilians || overlay==refugees)){
+        page=0;overlay=overlay==button?0:button;return;
+    }
+    if(overlay==civilians || overlay==refugees){
+        if(button==priorPage && page>0)--page;
+        if(button==nextPage)++page;
+        if(button>=relief && button<relief+4*256 && !ai()){
+            Order order{Op(int(Op::aid)+(button-relief)/256),selected,(button-relief)%256};
+            if(g.canCivil(order)){
+                overlay=0;play(order);notice=g.log.back();flash=order.target;
+            }
+        }
+        if(button==back)overlay=0;
+        return;
+    }
     if(button==fieldGuide){overlay=overlay==help?fieldGuide:overlay==fieldGuide?moraleGuide:help;return;}
     if(button==staff && overlay!=editor){
         page=0;overlay=overlay==staff?0:staff;return;
@@ -242,6 +258,7 @@ void App::click(int x,int y){
 void App::key(int k){
     if(overlay==handover){if(k==13)action(back);return;}
     switch(k){
+    case 'c':action(overlay==refugees?back:civilians);break;
     case 'p':action(staff);break;
     case 'k':action(rally);break;
     case 'v':action(vision);break;

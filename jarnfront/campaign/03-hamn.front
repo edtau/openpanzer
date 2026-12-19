@@ -18,6 +18,10 @@ site E2 2 Kajen
 site E6 1 Stationen
 site I3 1 Magasinet
 village F4
+district E2 1250 1 2 0
+district E6 765 2 2 1
+district I3 930 2 2 1
+district F4 240 2 1 0
 type i foot 3 1 6 2 4 Infanteri
 type p armor 4 1 7 3 3 Pansar
 type a gun 2 3 6 1 3 Artilleri

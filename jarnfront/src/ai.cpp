@@ -22,7 +22,7 @@ static vector<int> field(const Game& g,const Unit& u){
     while(!q.empty()){
         auto [cost,p]=q.top(); q.pop();
         if(cost!=d[p]) continue;
-        for(int v:s.around(p)) if(s.cells[v]!='~') seed(v,cost+s.cost(p,u.type));
+        for(int v:s.around(p)) if(!g.blocked(v) && !g.blocked(p)) seed(v,cost+s.cost(p,u.type));
     }
     return d;
 }
@@ -60,7 +60,7 @@ Order Game::plan() const {
         mover.pos=p;
         if(p!=u.pos){mover.moved=true; mover.dug=false;}
         int danger=zone(p,1-active);
-        int value=-dist[p]*6+s->cover(p)*2-danger*(u.hp<=4?9:2);
+        int value=-dist[p]*6+cover(p)*2-danger*(u.hp<=4?9:2);
         if(net[p]>=0) value+=u.ammo?2:24;
         if(p==u.pos) value+=2;
         if(type.role==Role::gun) value-=danger*16;
@@ -76,11 +76,26 @@ Order Game::plan() const {
         if(trial.canRescue(id) && s->rescue){
             action={Op::rescue,id}; reward=30+s->rescue*9;
         }
+        if(rules>=4 && stock[active]){
+            auto consider=[&](Op op,int target,int urgency){
+                Order order{op,id,target};
+                if(urgency>reward && trial.canCivil(order)){reward=urgency;action=order;}
+            };
+            auto near=s->around(p);near.push_back(p);
+            for(int v:near){
+                auto& town=towns[v];
+                consider(Op::repair,v,blocked(v)?45:town.damage*12);
+                consider(Op::aid,v,resistance(v,active)?35:(!town.water||!town.food)?27:town.patients?20:std::min(town.water,town.food)==1?12:0);
+                consider(Op::treat,v,(10-u.hp)*5);
+                consider(Op::shelter,v,30);
+            }
+        }
         for(int j=0;j<int(units.size());++j){
             auto hit=trial.preview(id,j);
             if(!hit.hit) continue;
             int benefit=hit.hit*7-hit.counter*5+(hit.hit==units[j].hp?32:0);
             for(auto& m:sites) if(m.pos==units[j].pos) benefit+=8*m.points;
+            if(rules>=4 && towns[units[j].pos].people>0)benefit-=14;
             if(benefit>reward){reward=benefit; action={Op::attack,id,j};}
         }
         if(!reward && p==u.pos){
@@ -89,10 +104,10 @@ Order Game::plan() const {
         }
         // Preserve damaged campaign units when a supplied fallback is available.
         if(rules>=3 && u.core && u.hp<=5 && turn<s->rounds && !canRescue(id)){
-            value=-s->distance(p,s->base[active])*2-50*danger+s->cover(p)*5;
+            value=-s->distance(p,s->base[active])*2-50*danger+cover(p)*5;
             if(net[p]>=0)value+=35;
             if(!danger && net[p]>=0 && p==u.pos)value+=15;
-            if(!danger && !trial.canRescue(id))action={Op::hold,id};
+            if(!danger && !trial.canRescue(id) && action.op!=Op::treat)action={Op::hold,id};
             reward=reward/3;
         }
         if(value+reward>best){

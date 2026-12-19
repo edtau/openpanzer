@@ -67,7 +67,7 @@ int main(int argc,char** argv) try {
     bool running=true,dirty=true;
     uint32_t last=SDL_GetTicks();
     if(smoke){
-        for(int k:std::initializer_list<int>{'h',27,'m',27,9,'f','u',13}){
+        for(int k:std::initializer_list<int>{'h',27,'m',27,'c',27,9,'f','u',13}){
             SDL_Event e{}; e.type=SDL_KEYDOWN;e.key.keysym.sym=k;check(SDL_PushEvent(&e)==1);
         }
     }

@@ -13,6 +13,8 @@ string Scenario::write() const {
     for(int i:{0,1})out<<"leader "<<i<<" "<<traits[int(leaders[i].trait)]<<" "<<leaders[i].name<<"\n";
     for(auto& m:sites) out<<"site "<<coord(m.pos)<<" "<<m.points<<" "<<m.name<<"\n";
     for(int v:villages)out<<"village "<<coord(v)<<"\n";
+    for(auto& d:districts)out<<"district "<<coord(d.pos)<<" "<<d.residents<<" "<<d.food
+        <<" "<<d.water<<" "<<d.hospital<<"\n";
     const char* names[]={"foot","armor","gun","scout"};
     int k=0;
     for(auto& t:types)out<<"type "<<k++<<" "<<names[int(t.role)]<<" "<<t.speed<<" "
@@ -73,6 +75,9 @@ void App::paint(int p){
         if(unit!=units.end())units.erase(unit);
         units.push_back({team,kind,p,10,e.types[kind].ammo});
     }
+    if(e.cells[p]!='T' && std::find(villages.begin(),villages.end(),p)==villages.end())
+        e.districts.erase(std::remove_if(e.districts.begin(),e.districts.end(),
+                          [p](auto& d){return d.pos==p;}),e.districts.end());
     if(edits.size()>=80)edits.erase(edits.begin());
     edits.push_back(std::move(old));
 }

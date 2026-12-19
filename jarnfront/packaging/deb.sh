@@ -6,7 +6,7 @@ trap 'rm -rf "$d"' EXIT
 mkdir -p "$d/DEBIAN"
 cat > "$d/DEBIAN/control" <<'CONTROL'
 Package: jarnfront
-Version: 0.3.0-1
+Version: 0.4.0-1
 Architecture: amd64
 Maintainer: Jarnfront <jarnfront@localhost.invalid>
 Section: games
@@ -23,4 +23,4 @@ for f in scenarios/*.front campaign/*.front; do install -Dm644 "$f" "$d/usr/shar
 doc="$d/usr/share/doc/jarnfront"
 for f in README.md SCENARIER.md ANALYS.md; do install -Dm644 "$f" "$doc/$f"; done
 tar --exclude='*.o' --exclude='*.d' -czf "$doc/source.tar.gz" src tests packaging Makefile scenarios campaign *.md
-dpkg-deb --root-owner-group -Zxz --build "$d" jarnfront_0.3.0-1_amd64.deb
+dpkg-deb --root-owner-group -Zxz --build "$d" jarnfront_0.4.0-1_amd64.deb
