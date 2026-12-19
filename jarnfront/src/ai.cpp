@@ -17,6 +17,8 @@ static vector<int> field(const Game& g,const Unit& u){
     if(s.rescue>0) for(int p:g.villages) seed(p,-std::min(5,s.rescue/2));
     if(!u.ammo) seed(s.base[u.side],-4);
     if(q.empty()) for(auto& enemy:g.units) if(enemy.hp && enemy.side!=u.side) seed(enemy.pos,0);
+    if(q.empty()) for(auto& c:g.intel[u.side].last) if(c.pos>=0)seed(c.pos,1);
+    if(q.empty()) seed(s.base[1-u.side],0);
     while(!q.empty()){
         auto [cost,p]=q.top(); q.pop();
         if(cost!=d[p]) continue;
@@ -25,11 +27,16 @@ static vector<int> field(const Game& g,const Unit& u){
     return d;
 }
 Order Game::think() const {
+    return observed(active).plan();
+}
+Order Game::plan() const {
     // Re-evaluate the board after every action, including a move.
     int id=-1,priority=-1;
     for(int i=0;i<int(units.size());++i) if(ready(i)){
         auto& u=units[i];
         int value=u.moved?100:canRescue(i)?90:s->types[u.type].role==Role::gun?20:10;
+        // Find contacts before deciding whether the guns need to redeploy.
+        if(fog && value==10 && s->types[u.type].role==Role::scout)value=25;
         if(value>priority){id=i; priority=value;}
     }
     if(id<0) return {Op::end};
@@ -65,6 +72,10 @@ Order Game::think() const {
             int benefit=hit.hit*7-hit.counter*5+(hit.hit==units[j].hp?32:0);
             for(auto& m:sites) if(m.pos==units[j].pos) benefit+=8*m.points;
             if(benefit>reward){reward=benefit; action={Op::attack,id,j};}
+        }
+        if(!reward && p==u.pos){
+            if(canScan(id) && !danger)action={Op::scan,id};
+            else if(canAmbush(id))action={Op::ambush,id};
         }
         if(value+reward>best){
             best=value+reward;

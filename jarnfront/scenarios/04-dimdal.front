@@ -1,0 +1,31 @@
+front 1 7 7 3
+title Dimdalen
+brief Välj spanarna på B4 och tryck R innan du kör mot E3. Håll vägskälet och evakuera byn i söder.
+map 11 8
+FF^....FF^^
+..F..^.F...
+.T---F---T.
+.......^...
+.F.F...F.F.
+...T..F....
+..---T---..
+F.^F....F^F
+side 0 A3 Dalbrigaden
+side 1 K4 Skogsvakten
+site E3 3 Vägskälet
+site F7 2 Södra gården
+village D6
+type p armor 4 1 7 3 3 Pansar
+type i foot 3 1 6 2 4 Infanteri
+type r scout 5 1 5 1 4 Spaning
+type a gun 2 3 6 1 3 Artilleri
+unit 0 p B3
+unit 0 r B4
+unit 0 i C6
+unit 0 i B7
+unit 0 a A4
+ambusher 1 i F3
+unit 1 r I2
+unit 1 i H7
+unit 1 a I5
+unit 1 p J3

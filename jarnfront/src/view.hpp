@@ -26,7 +26,7 @@ struct Board {
         return -1;
     }
 };
-enum Button { end=1,hold,rescue,next,undo,save,load,menu,help,supply,back,mode,editor,exportDraft,swapTeam,cycle,scenario=100,tool=200 };
+enum Button { end=1,hold,rescue,next,undo,save,load,menu,help,supply,back,mode,editor,scan,ambush,vision,handover,fieldGuide,exportDraft,swapTeam,cycle,scenario=100,tool=200 };
 struct Hit {
     double x,y,w,h; int action;
     bool contains(int a,int b)const{return a>=x && a<x+w && b>=y && b<y+h;}
@@ -35,7 +35,7 @@ struct App {
     vector<Scenario> maps;
     vector<string> raw;
     int index=0,selected=-1,hover=-1,mx=-1,my=-1,overlay=0,flash=-1;
-    bool showSupply=false,chooseBoth=false;
+    bool showVision=false,showSupply=false,chooseBoth=false;
     string notice;
     vector<Hit> buttons;
     std::filesystem::path savePath;
@@ -50,6 +50,7 @@ struct App {
     explicit App(vector<string> data,std::filesystem::path path);
     void start(int map,bool both);
     bool ai() const;
+    int viewer() const { return session.humanBoth?session.game.active:0; }
     void selectNext();
     void play(Order);
     void action(int);

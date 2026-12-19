@@ -118,11 +118,17 @@ Scenario Scenario::read(std::istream& f) {
             t.role=role=="foot"?Role::foot:role=="armor"?Role::armor:role=="gun"?Role::gun:Role::scout;
             t.name=label(in,32);
             types[key]=s.types.size(); s.types.push_back(t);
-        }else if(k=="unit"){
+        }else if(k=="unit"||k=="ambusher"){
             int a; string key;
             require(bool(in>>a>>key) && (a==0||a==1) && types.count(key),"Okänt förband");
             int p=location(in),id=types.at(key); unique(placed,p);
             s.units.push_back({a,id,p,10,s.types[id].ammo});
+            if(k=="ambusher"){
+                auto role=s.types[id].role;
+                require(a==1 && s.cover(p)>=2 && (role==Role::foot || role==Role::scout),
+                        "Bakhåll kräver infanteri eller spanare på sida 1 i skog eller bebyggelse");
+                s.units.back().watching=true;
+            }
             require(s.units.size()<=60,"Högst 60 förband");
         }else if(k=="site"){
             int p=location(in),value;

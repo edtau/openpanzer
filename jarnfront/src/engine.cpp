@@ -7,7 +7,6 @@ using std::find;
 using std::min;
 using std::max;
 using std::to_string;
-Game::Game(const Scenario& data):s(&data),units(data.units),sites(data.sites),villages(data.villages){}
 int Game::at(int p) const {
     for(int i=0;i<int(units.size());++i) if(units[i].hp && units[i].pos==p) return i;
     return -1;
@@ -54,15 +53,21 @@ Paths Game::routes(int id) const {
     if(!ready(id) || units[id].moved) return r;
     auto& u=units[id];
     auto& t=s->types[u.type];
+    vector<bool> occupied(s->cells.size()),controlled(s->cells.size());
+    for(size_t i=0;i<units.size();++i) if(intel[active].visible[i]){
+        auto& seen=units[i];
+        occupied[seen.pos]=true;
+        if(seen.side!=active)for(int v:s->around(seen.pos))controlled[v]=true;
+    }
     using Node=std::pair<int,int>;
     std::priority_queue<Node,vector<Node>,std::greater<Node>> q;
     q.emplace(0,u.pos); r.cost[u.pos]=0;
     while(!q.empty()){
         auto [cost,p]=q.top(); q.pop();
-        if(cost!=r.cost[p] || (p!=u.pos && t.role!=Role::scout && zone(p,1-u.side))) continue;
+        if(cost!=r.cost[p] || (p!=u.pos && t.role!=Role::scout && controlled[p])) continue;
         for(int v:s->around(p)){
             int next=cost+s->cost(v,u.type);
-            if(next>t.speed || at(v)>=0 || (r.cost[v]!=-1 && r.cost[v]<=next)) continue;
+            if(next>t.speed || occupied[v] || (r.cost[v]!=-1 && r.cost[v]<=next)) continue;
             r.cost[v]=next; r.prev[v]=p; q.emplace(next,v);
         }
     }
@@ -70,11 +75,13 @@ Paths Game::routes(int id) const {
 }
 Damage Game::preview(int id,int opponent) const {
     if(!ready(id)||opponent<0||opponent>=int(units.size())) return {};
+    if(!intel[active].visible[opponent])return {};
     auto& a=units[id]; auto& b=units[opponent];
     auto& t=s->types[a.type]; auto& d=s->types[b.type];
     int range=s->distance(a.pos,b.pos);
     if(!a.ammo || !b.hp || a.side==b.side || range>t.range ||
        (t.role==Role::gun && a.moved)) return {};
+    if(fog && t.role!=Role::gun && !s->clearLine(a.pos,b.pos))return {};
     auto impact=[&](const Unit& u,const Type& type,int hp,const Unit& v,const Type& def){
         int flank=zone(v.pos,u.side)>=2;
         int cover=s->cover(v.pos)+(v.dug?2:0);
@@ -85,7 +92,8 @@ Damage Game::preview(int id,int opponent) const {
         return std::clamp(power-def.defense-cover,1,v.hp);
     };
     int hit=impact(a,t,a.hp,b,d),back=0;
-    if(b.ammo && hit<b.hp && range<=d.range && d.role!=Role::gun)
+    if(b.ammo && hit<b.hp && range<=d.range && d.role!=Role::gun &&
+       (!fog || s->clearLine(b.pos,a.pos)))
         back=(impact(b,d,b.hp-hit,a,t)+1)/2;
     return {hit,back};
 }
@@ -95,7 +103,7 @@ bool Game::canRescue(int id) const {
 void Game::capture(int id) {
     for(auto& m:sites) if(units[id].pos==m.pos && m.owner!=active){
         m.owner=active;
-        log.push_back(s->side[active]+" tog "+m.name);
+        report(s->side[active]+" tog "+m.name);
     }
 }
 void Game::finish(){
@@ -111,7 +119,7 @@ void Game::finish(){
     active=1-active;
     auto net=supplyMap(active);
     for(auto& u:units) if(u.hp && u.side==active){
-        u.done=u.moved=false;
+        u.watching=u.scanning=u.done=u.moved=false;
         if(net[u.pos]>=0){
             u.ammo=min(s->types[u.type].ammo,u.ammo+1);
             if(u.dug && !zone(u.pos,1-active)) u.hp=min(10,u.hp+2);
@@ -119,36 +127,46 @@ void Game::finish(){
     }
 }
 bool Game::apply(Order o){
-    if(winner>=0) return false;
-    if(o.op==Op::end){finish();return true;}
-    if(!ready(o.id)) return false;
+    if(winner>=0)return false;
+    if(o.op==Op::end){finish();survey();locked=true;return true;}
+    if(!ready(o.id))return false;
     auto& u=units[o.id];
     string name=s->types[u.type].name+" "+s->coord(u.pos);
     if(o.op==Op::move){
-        if(o.target<0||o.target>=int(s->cells.size())||routes(o.id).cost[o.target]<=0) return false;
-        u.pos=o.target; u.moved=true; u.dug=false;
-        log.push_back(name+" → "+s->coord(u.pos));
-        capture(o.id);
+        auto path=routes(o.id).path(o.target);
+        if(path.size()<2)return false;
+        locked=false;
+        move(o.id,path);
         return true;
     }
     if(o.op==Op::attack){
         auto d=preview(o.id,o.target);
-        if(!d.hit) return false;
+        if(!d.hit)return false;
         auto& b=units[o.target];
-        b.hp-=d.hit; u.hp-=d.counter; --u.ammo;
-        if(d.counter) --b.ammo;
+        b.hp-=d.hit;u.hp-=d.counter;--u.ammo;
+        if(d.counter)--b.ammo;
         u.dug=false;
-        log.push_back(name+" → "+s->coord(b.pos)+"  −"+to_string(d.hit)+" / −"+to_string(d.counter));
-        if(std::none_of(units.begin(),units.end(),[&](auto& v){return v.side!=active && v.hp;})) winner=active;
+        string result=" → "+s->coord(b.pos)+"  −"+to_string(d.hit)+" / −"+to_string(d.counter);
+        report(name+result,active);
+        if(fog)intel[1-active].messages.push_back(
+            (intel[1-active].visible[o.id]?name:string("Okänd skytt"))+result);
+        if(std::none_of(units.begin(),units.end(),[&](auto& v){return v.side!=active && v.hp;}))winner=active;
+        else if(fog && !u.hp && std::none_of(units.begin(),units.end(),
+                    [&](auto& v){return v.side==active && v.hp;}))winner=1-active;
     }else if(o.op==Op::rescue && canRescue(o.id)){
         villages.erase(find(villages.begin(),villages.end(),u.pos));
         score[active]+=s->rescue;
-        log.push_back(s->coord(u.pos)+" evakuerad   +"+to_string(s->rescue));
+        report(s->coord(u.pos)+" evakuerad   +"+to_string(s->rescue));
     }else if(o.op==Op::hold){
-        u.dug=true;
-        log.push_back(name+" tog skydd");
+        u.dug=true;report(name+" tog skydd",active);
+    }else if(o.op==Op::scan && canScan(o.id)){
+        u.scanning=true;u.dug=false;report(name+" spanar",active);
+    }else if(o.op==Op::ambush && canAmbush(o.id)){
+        u.watching=true;u.dug=false;report(name+" i bakhåll",active);
     }else return false;
     u.done=true;
+    locked=o.op==Op::scan;
+    survey();
     return true;
 }
 bool Session::play(Order o){
@@ -156,26 +174,31 @@ bool Session::play(Order o){
     history.push_back(o);
     return true;
 }
+bool Session::canUndo() const {
+    return !game.locked && !history.empty() && history.back().op!=Op::end &&
+           (humanBoth || game.active==0);
+}
 bool Session::undo(){
-    if(history.empty() || history.back().op==Op::end || (!humanBoth && game.active==1)) return false;
+    if(!canUndo())return false;
     history.pop_back();
-    Game next(*game.s);
+    Game next(*game.s,game.fog);
     for(auto o:history) if(!next.apply(o)) return false;
     game=std::move(next); return true;
 }
 string Session::serialize() const {
     std::ostringstream out;
-    out<<"JF1 "<<humanBoth<<" "<<history.size()<<"\n";
+    out<<(game.fog?"JF2 ":"JF1 ")<<humanBoth<<" "<<history.size()<<"\n";
     for(auto o:history) out<<int(o.op)<<" "<<o.id<<" "<<o.target<<"\n";
     return out.str();
 }
 bool Session::restore(const string& data){
     std::istringstream in(data);
     string tag; int count; Session next(*game.s);
-    if(!(in>>tag>>next.humanBoth>>count)||tag!="JF1"||count<0||count>8000) return false;
+    if(!(in>>tag>>next.humanBoth>>count)||(tag!="JF1"&&tag!="JF2")||count<0||count>8000) return false;
+    if(tag=="JF1")next.game=Game(*game.s,false);
     for(int n=0;n<count;++n){
         int op,id,target;
-        if(!(in>>op>>id>>target)||op<0||op>int(Op::end)||!next.play({Op(op),id,target})) return false;
+        if(!(in>>op>>id>>target)||op<0||op>int(next.game.fog?Op::ambush:Op::end)||!next.play({Op(op),id,target})) return false;
     }
     if(in>>tag) return false;
     *this=std::move(next); return true;

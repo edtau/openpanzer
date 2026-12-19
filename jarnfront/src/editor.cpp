@@ -15,7 +15,7 @@ string Scenario::write() const {
     int k=0;
     for(auto& t:types)out<<"type "<<k++<<" "<<names[int(t.role)]<<" "<<t.speed<<" "
         <<t.range<<" "<<t.attack<<" "<<t.defense<<" "<<t.ammo<<" "<<t.name<<"\n";
-    for(auto& u:units)out<<"unit "<<u.side<<" "<<u.type<<" "<<coord(u.pos)<<"\n";
+    for(auto& u:units)out<<(u.watching?"ambusher ":"unit ")<<u.side<<" "<<u.type<<" "<<coord(u.pos)<<"\n";
     return out.str();
 }
 void App::paint(int p){
@@ -36,6 +36,7 @@ void App::paint(int p){
             notice="Flytta eller radera innehållet först";return;
         }
         e.cells[p]=ch;
+        if(unit!=units.end() && e.cover(p)<2)unit->watching=false;
     }else if(brush==7){
         if(unit!=units.end()) units.erase(unit);
         else if(village!=villages.end())villages.erase(village);
@@ -50,6 +51,12 @@ void App::paint(int p){
         if(base||site!=sites.end()||village!=villages.end()){notice="Platsen är upptagen";return;}
         if(!e.rescue)e.rescue=4;
         villages.push_back(p);
+    }else if(brush==12){
+        if(unit==units.end() || unit->side!=1 || e.cover(p)<2 ||
+          (e.types[unit->type].role!=Role::foot && e.types[unit->type].role!=Role::scout)){
+            notice="Välj rött infanteri eller röda spanare i skog eller bebyggelse";return;
+        }
+        unit->watching=!unit->watching;
     }else if(brush==10){
         if(base||site!=sites.end()||village!=villages.end()||(unit!=units.end()&&unit->side!=team)){
             notice="Platsen är upptagen";return;

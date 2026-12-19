@@ -18,27 +18,33 @@ Järnfront använder nyskriven C++17 med SDL2 för inmatning och fönster och Ca
 | Session | Logg av order med deterministisk återuppspelning | Ångra, spara och kontrollera att partier går att återskapa |
 | App, Board och kartverkstad | SDL2, koordinater, gränssnitt och redigering | Motorn kan också köras utan grafik |
 
-Den aktiva sidan väljer en gång per förband mellan att stå kvar eller flytta. Därefter kan förbandet anfalla, evakuera eller ta skydd. Dijkstras algoritm hittar billigaste tillåtna väg. Fiendens kontrollzon stoppar vanlig rörelse. Försörjning räknas separat som antal rutor från depån. Ett förband som håller en hotad ruta kan hålla förbindelsen öppen.
+Den aktiva sidan väljer en gång per förband mellan att stå kvar eller flytta. Därefter kan förbandet anfalla, evakuera, ta skydd, spana eller förbereda bakhåll beroende på roll och terräng. Dijkstras algoritm hittar billigaste tillåtna väg. Fiendens kontrollzon stoppar vanlig rörelse. Försörjning räknas separat som antal rutor från depån. Ett förband som håller en hotad ruta kan hålla förbindelsen öppen.
 
 Träffar är förutsägbara. Styrkeförluster minskar anfallsvärdet, terrängen påverkar försvaret och två angränsande förband ger flankbonus. Moteld från en överlevande, beväpnad försvarare inom räckvidd beräknas efter träffen. Samma funktion används för förhandsvisning och verkställande.
 
-## 3. Balansprov
+## 3. Siktregler i version 0.2
 
-Programmet balance varierar fyra förbands placeringar per karta och kör varje giltig uppställning med båda turordningarna. Det är samma deterministiska AI i varje match. Vinnaren redovisas med den ursprungliga sidans nummer även när startordningen växlar.
+Båda sidor har en egen bild av slagfältet med synliga rutor, förbandsobservationer och händelser. Appen och datorns beslutsfunktion använder Game::observed. En osedd enhet deltar inte i planering, riskvärdering eller försörjningsprognoser. Motorn kontrollerar verkliga förhållanden när ordern utförs. Kartans terräng, depåer, målens ägare, poäng och genomförda evakueringar är offentliga. Kartverkstaden visar scenariots utgångsläge. Sparfilen innehåller hela scenariot och orderhistoriken.
 
-| Slutversion | Uppställningar | Partier | Sida 0 vann | Sida 1 vann |
-| --- | ---: | ---: | ---: | ---: |
-| Sundets broar | 210 | 420 | 303 | 117 |
-| Gränspasset | 144 | 288 | 144 | 144 |
-| Slaget vid Rönnhed | 144 | 288 | 90 | 198 |
+Vid rörelse uppdateras sikten efter varje steg. I en fiendezon stannar vanliga förband. Ett ännu dolt bakhåll avslutar även en spanares rörelse. Vid flera möjliga bakhåll skjuter det första förbandet i scenarioordningen. Sikt mellan två hexagoner räknas längs en linje mellan deras mittpunkter, med en bestämd avrundningsregel vid kanter. Se [sight.cpp](src/sight.cpp).
 
-I ursprungliga Gränspasset vann Nordarmén 288 av 288. Två försvarare fick anfall 7 och försvar 4 i stället för 6 respektive 2. Det utjämnade serien. I standarduppställningen vann Dalvakten fortfarande med båda turordningarna. Gränspasset är därför ett bra första försvarsscenario. I Sundets broar vann Östra kåren båda standardpartierna trots att den sidan vann färre matcher över alla varianter. I Rönnhed vann den som började i de två standardpartierna.
+[Tester av krigsdimma](tests/fog.cpp) jämför bland annat två kartor där enda skillnaden är en osedd fiendes placering. De kontrollerar identiska pixlar, rörelsekostnader, beräknad försörjning och första AI-order. De prövar även utgångna observationer, indirekt eld, bakhåll, ångra och sparfiler. Dessa prov täcker ett urval av spelsituationer.
 
-Serien är ett sätt att hitta snedfördelningar i just dessa uppställningar. Den mäter inte en spelares vinstchans. AI:n har full information, bedömer en order åt gången och kan göra svaga långsiktiga val. Kartornas balans behöver också provas av människor.
+## 4. Balansprov
 
-## 4. Prioritering för fortsatt utveckling
+Programmet balance varierar fyra förbands placeringar och spelar varje giltig uppställning med båda turordningarna. Vinnaren redovisas med den ursprungliga sidans nummer. Dimdalen är en separat övningskarta som testas med och utan spaning och ingår inte i serien.
 
-1. **Spaning och dold information.** Låt AI och spelare se samma upptäckta enheter. Spara senast kända position och observationsrunda. Begränsa ångra när en ny fiende upptäcks.
+| Karta | Uppställningar | Partier | Sida 0 vann | Sida 1 vann | Oavgjort |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Sundets broar](tests/01-sund.csv) | 210 | 420 | 303 | 99 | 18 |
+| [Gränspasset](tests/02-pass.csv) | 144 | 288 | 162 | 126 | 0 |
+| [Slaget vid Rönnhed](tests/03-hed.csv) | 144 | 288 | 137 | 151 | 0 |
+
+I en tidig 0.2-körning vann Västra kåren 337 av 420 partier på brokartan. När AI:n lät spanare agera före artilleriets omgruppering sjönk siffran till 303. I slutversionen är kartan fortfarande snedfördelad. I Gränspasset vann sidan som började bara 42 av 288 gånger. Se därför även på turordning när en karta ändras. Båda sidor använder samma deterministiska AI. Resultaten mäter inte en spelares vinstchans.
+
+## 5. Prioritering för fortsatt utveckling
+
+1. **Moral och reträtt.** Pröva om pressade förband kan retirera och omringade förband ge upp. Mät hur ofta utplåning avgör ett slag trots en stor poängledning för den förlorande sidan.
 2. **Kampanjer.** Koppla flera filer med villkor för seger, reträtt och evakuering. Spara erfarna kärnförband, skador och förstärkningsbudget. Verifiera med ett trestegsfälttåg där nederlag leder vidare.
 3. **Fler uppdrag.** Inför fördröjningsstrid, eskort till utgångspunkt och överlevnad som egna segerregler. I dag är evakuering en enskild order på byns ruta.
 4. **Regelpaket per epok.** Separera sikt, vapenverkan och förflyttning från de fyra grundrollerna. Lägg till individuella symboler, sjö- och luftlager, väder och större kartor först när regelpaketen klarar regressionstesterna.

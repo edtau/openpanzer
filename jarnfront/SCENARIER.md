@@ -1,6 +1,6 @@
 # Skapa ett eget krig
 
-Ett scenario beskriver ett enskilt slag. Använd en textfil i UTF-8 med ändelsen .front. En fil kan köras direkt som argument till jarnfront. Du kan ange upp till fyra filer. Lämna en plats ledig för kartverkstaden.
+Ett scenario beskriver ett enskilt slag. Använd en textfil i UTF-8 med ändelsen .front. En fil kan köras direkt som argument till jarnfront. Du kan ange upp till fyra filer. Därutöver finns en plats för kartverkstadens egen karta.
 
 ## 1. Ett litet exempel
 
@@ -37,6 +37,7 @@ unit 1 b G4
 - site anger ruta, poäng per hel runda 1–20 och namn. Minst ett mål krävs. village anger en ruta för evakuering. Depåer, mål och byar behöver varsin ruta.
 - type anger valfritt unikt id, roll, rörelsepoäng 1–12, räckvidd 1–8, anfall 1–15, försvar 0–10, ammunition 1–30 och visningsnamn. Definiera typen före första användning.
 - unit anger sida, typ-id och koordinat. Varje sida behöver minst ett förband. Högst 60 totalt. Ett förband per ruta. Landväg krävs mellan alla depåer, enheter och mål. Kartkontrollen tar inte hänsyn till en enskild typs hastighet.
+- ambusher har samma format som unit och ersätter motsvarande rad. Det placerar ett förband på sida 1 i bakhåll tills den sidan börjar sin första tur. Endast foot eller scout i skog eller bebyggelse kan markeras. Exemplet `ambusher 1 i F3` från Dimdalen gäller en infanterityp med id i.
 - Tomrader och rader som börjar med # utanför kartan ignoreras.
 
 | Tecken | Terräng | Kostnad | Skydd |
@@ -57,4 +58,4 @@ För att byta tidsperiod kan du göra en kopia av Rönnhed och ändra typer, sid
 
 ## 4. Kontrollera balansen
 
-Kör `./sim min.front` från den byggda källkatalogen. Resultatet visar poäng efter varje sidbyte, kartnamn, vinnarsida (2 betyder oavgjort) och antal order. Två identiska körningar ger samma resultat. Växla båda sidornas nummer på side och unit för att byta startordning. Kontrollera om spelaren får flera rimliga öppningar, om båda sidor kan nå ett mål innan det avgörs och om ett enskilt förband alltid dominerar. Provspela även själv.
+Kör `./sim min.front` från den byggda källkatalogen. Resultatet visar poäng efter varje sidbyte, kartnamn, vinnarsida (2 betyder oavgjort) och antal order. Två identiska körningar ger samma resultat. Växla båda sidornas nummer på side och unit för att byta startordning. Flytta eventuella förberedda bakhåll till den nya försvararen. Kontrollera om spelaren får flera rimliga öppningar, om båda sidor kan nå ett mål innan det avgörs och om ett enskilt förband alltid dominerar. Provspela även själv.

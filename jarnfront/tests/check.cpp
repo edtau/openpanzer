@@ -11,7 +11,7 @@ static int checks=0;
 #define EXPECT(expr) do{ ++checks; if(!(expr))throw std::runtime_error(std::to_string(__LINE__)+" " #expr); }while(false)
 int main(){
     vector<string> data;
-    for(string name:{"01-sund","02-pass","03-hed"}){
+    for(string name:{"01-sund","02-pass","03-hed","04-dimdal"}){
         std::ifstream input("scenarios/"+name+".front");
         data.emplace_back(std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>());
         std::istringstream f(data.back());
@@ -76,7 +76,13 @@ int main(){
     EXPECT(session.play({Op::move,0,p("F3")}));
     EXPECT(g.sites[0].owner==0);
     EXPECT(!session.play({Op::move,0,p("G3")}));
-    EXPECT(session.undo() && g.sites[0].owner==-1);
+    EXPECT(!session.undo() && g.sites[0].owner==0);
+    Session classic(s,false);
+    EXPECT(classic.play({Op::move,0,p("F3")}));
+    Session legacy(s);
+    EXPECT(legacy.restore(classic.serialize()) && !legacy.game.fog);
+    EXPECT(legacy.undo() && legacy.game.sites[0].owner==-1);
+    EXPECT(classic.undo() && classic.game.sites[0].owner==-1);
     EXPECT(session.play({Op::move,3,p("F5")}));
     EXPECT(session.play({Op::rescue,3}));
     EXPECT(g.score[0]==4 && !g.canRescue(3));
@@ -84,6 +90,7 @@ int main(){
     EXPECT(session.play({Op::end})&&!session.undo());
     Game fight(s);
     fight.units[5].pos=p("D3");
+    fight.survey();
     auto hit=fight.preview(0,5);
     EXPECT(hit.hit>0 && hit.counter>0);
     EXPECT(fight.apply({Op::attack,0,5}));
@@ -113,10 +120,10 @@ int main(){
         if(getenv("PREVIEWS"))EXPECT(!cairo_surface_write_to_png(surface,("../"+name+".png").c_str()));
     };
     App app(data,file);
-    draw(app,"Jarnfront");
+    draw(app,"Jarnfront_0_2");
     app.click(467,335);
     EXPECT(app.session.game.units[0].pos==p("F3"));
-    app.action(save);app.key('u');EXPECT(app.session.game.units[0].pos==p("C3"));
+    app.action(save);app.key('u');EXPECT(app.session.game.units[0].pos==p("F3"));
     App other(data,file);other.key(SDLK_F9);
     EXPECT(other.session.game.units[0].pos==p("F3"));
     app.action(help);draw(app,"Guide");app.key(27);
@@ -126,9 +133,9 @@ int main(){
     app.action(undo);EXPECT(app.draft.cells[0]=='F');
     app.action(tool+8);app.paint(p("D4"));
     app.action(tool+9);app.paint(p("D5"));
-    app.action(tool+11);app.paint(p("C4"));draw(app,"Kartverkstad");
+    app.action(tool+11);app.paint(p("C4"));draw(app,"Editor02");
     app.action(exportDraft);
-    EXPECT(app.index==3 && app.session.game.units.size()==11 && app.session.game.sites.size()==3);
+    EXPECT(app.index==4 && app.session.game.units.size()==11 && app.session.game.sites.size()==3);
     app.action(save);
     app.action(menu);app.action(editor);app.action(tool+7);app.paint(p("C4"));app.action(exportDraft);
     EXPECT(app.session.game.units.size()==10);
@@ -136,7 +143,42 @@ int main(){
     fresh.action(load);EXPECT(fresh.session.game.units.size()==11);
     fresh.action(menu);fresh.action(mode);fresh.action(scenario+1);
     fresh.action(end);EXPECT(!fresh.ai() && fresh.session.game.active==1);
-    draw(fresh,"Pass");
+    EXPECT(fresh.overlay==handover);
+    draw(fresh,"Pass02");fresh.key(13);EXPECT(fresh.overlay==0);
+    fresh.action(help);fresh.action(fieldGuide);draw(fresh,"SightHelp");fresh.key(27);
+    fresh.start(3,false);
+    fresh.action(menu);fresh.action(editor);fresh.action(tool+12);
+    fresh.paint(fresh.draft.pos("F3"));EXPECT(!fresh.draft.units[5].watching);
+    fresh.action(undo);EXPECT(fresh.draft.units[5].watching);
+    draw(fresh,"EditorAmbush02");fresh.key(27);
+    auto& valley=fresh.session.game;
+    int target=valley.s->pos("E3");
+    EXPECT(valley.routes(0).cost[target]==3);
+    EXPECT(valley.units[5].watching && !valley.intel[0].visible[5]);
+    EXPECT(valley.canScan(1) && !valley.canScan(0));
+    EXPECT(!valley.preview(4,5).hit);
+    fresh.play({Op::move,0,target});
+    EXPECT(valley.units[0].hp==7 && valley.units[0].done && !valley.units[5].watching);
+    EXPECT(valley.units[5].ammo==3 && !fresh.session.undo());
+    draw(fresh,"Bakhall_0_2");
+    fresh.start(3,false);fresh.selected=1;fresh.key('r');
+    EXPECT(valley.intel[0].visible[5] && !fresh.session.undo());
+    fresh.selected=0;
+    draw(fresh,"Dimdalen_0_2");
+    fresh.play({Op::move,0,target});
+    EXPECT(valley.units[0].hp==10 && !valley.units[0].done);
+    EXPECT(valley.preview(0,5).hit>0);
+    fresh.action(save);
+    App loaded(data,file);loaded.action(load);
+    EXPECT(loaded.session.serialize()==fresh.session.serialize());
+    EXPECT(loaded.session.game.intel[0].visible==valley.intel[0].visible);
+    fresh.action(end);
+    draw(fresh,"AITurn");
+    while(fresh.ai())fresh.step();
+    EXPECT(!valley.units[1].scanning);
+    draw(fresh,"PlayerTurn");
+    fresh.key('v');draw(fresh,"Vision02");
+
     cairo_destroy(c);cairo_surface_destroy(surface);
     fs::remove_all(tmp);
     std::cout<<"OK  "<<checks<<" assertions\n";
